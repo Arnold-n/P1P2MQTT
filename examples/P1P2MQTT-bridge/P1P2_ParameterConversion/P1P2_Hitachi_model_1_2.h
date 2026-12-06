@@ -67,6 +67,7 @@ SRC(src); // set char in mqtt_key prefix
 //   89 00 29 E2 p14/p15 : water inlet/outlet temp; p18 : DWHTankLowerTemp (capteur inferieur); p20..p26 : OU/heat-exchanger/gas/liquid/outdoor/discharge/evaporator temps; p29/p31 : circuit 1 target water temp
 //   89 00 29 E2 p27 : WATER PRESSURE x0.02 bar
 //   89 00 29 E3 p7  : WaterFlow = HPWF, raw/50 = m3/h (0x00 when stopped); published as m3/h for HA
+//   89 00 29 E3 p8  : water pump speed %
 //   89 00 29 E3 p23 : Zone2RoomTemp, zone 2 room temp raw deg C (also at 21-F3 p14 / 41-E1 p19)
 //   89 00 29 E3 p26 : DWHTankUpperTemp (capteur superieur, S Combi only); p29 : duplicate of E2 p15 water outlet temp (not circuit 1); p32 : mirrors circuit 1 water temp
 //   89 00 29 E3 p28 : GasPressure, live gas pressure, raw byte = bar = 0.1 MPa, published in MPa (E2 p28 holds the last running value, not published)
@@ -128,9 +129,11 @@ switch (packetSrc) {
 # endif /* HITACHI_MODEL */
       case 0xE3: // Yutaki S-Combi: p26 = tank upper sensor; p29 = duplicate of E2 p15 (water outlet temp) - NOT circuit 1 water temp
                 // p7 = HPWF water flow x50 m3/h (0x00 when stopped) - NOT the static pressure (true WPress is E2 p27)
-                // p32 = 0x22 = 34C, mirrors the circuit 1 water temp carried by 89-17 E1 p6
+                // p8 = water pump speed %
+                // p32 = mirrors the circuit 1 water temp carried by 89-17 E1 p6
                 switch (payloadIndex) {
           case  7:                               CAT_MEASUREMENT;              HAFLOW_M3H; PRECISION(2);                    KEY1_PUB_CONFIG_CHECK_ENTITY("WaterFlow");                                 VALUE_F_L(payload[7] * 0.02f, 2); // HPWF m3/h = raw/50, published in m3/h (Daikin Flow stays L/min)
+          case  8:                               CAT_MEASUREMENT;              HAPERCENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("WaterPumpSpeed");                             VALUE_u8; // water pump speed % (S Combi only)
           case 24: return 0; // E3 p24 = setpoint-change flag, not published
           case 26:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("DWHTankUpperTemp");                          VALUE_s8; // TopDHW
           case 29: return 0; // E3 p29 == E2 p15 (water outlet temp); do not publish as Circuit1WaterTemp
