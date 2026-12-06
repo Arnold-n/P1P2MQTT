@@ -63,12 +63,14 @@ SRC(src); // set char in mqtt_key prefix
 //   89 00 17 E1 p6  : circuit 1 water temp; 89-17 E1 p8 : circuit 2 water temp; 89-17 E1 p10 : DHWTempSetpoint (reported by the HP)
 //   89 00 29 E2 p5  : status = 0x40 + operation state:
 //                     0x44=Heat Demand-OFF (off), 0x45=Heat Thermo-OFF (standby), 0x46=Heat Thermo-ON (heating), 0x48=DHW-ON (DHW heating)
-//   89 00 29 E2 p6/p7 : indoor/outdoor expansion valve %; p8 : compressor freq Hz; p9 : stop cause (Modbus reg 1213 DI); p10 : current x0.1 A
+//   89 00 29 E2 p6/p7 : indoor/outdoor expansion valve %; p8 : compressor freq Hz; p9 : stop cause (0=running, 1=thermo-off); p10 : current x0.1 A
 //   89 00 29 E2 p13 : circuit 2 mixing valve position % (echoed at 41-E1 p37)
 //   89 00 29 E2 p14/p15 : water inlet/outlet temp; p18 : DWHTankLowerTemp (capteur inferieur); p20..p26 : OU/heat-exchanger/gas/liquid/outdoor/discharge/evaporator temps; p29/p31 : circuit 1 target water temp
 //   89 00 29 E2 p27 : WATER PRESSURE x0.02 bar
 //   89 00 29 E3 p7  : WaterFlow = HPWF, raw/50 = m3/h (0x00 when stopped); published as m3/h for HA
 //   89 00 29 E3 p8  : water pump speed %
+//   89 00 29 E3 p10 : rolling consumed-energy counter kWh (unwrapped to a cumulative total; ~1/COP the rate of p11 (produced/consumed))
+//   89 00 29 E3 p11 : rolling produced-energy counter kWh (unwrapped to a cumulative total
 //   89 00 29 E3 p23 : Zone2RoomTemp, zone 2 room temp raw deg C (also at 21-F3 p14 / 41-E1 p19)
 //   89 00 29 E3 p26 : DWHTankUpperTemp (capteur superieur, S Combi only); p29 : duplicate of E2 p15 water outlet temp (not circuit 1); p32 : mirrors circuit 1 water temp
 //   89 00 29 E3 p28 : GasPressure, live gas pressure, raw byte = bar = 0.1 MPa, published in MPa (E2 p28 holds the last running value, not published)
@@ -132,16 +134,19 @@ switch (packetSrc) {
       case 0xE3: // Yutaki S-Combi: p26 = tank upper sensor; p29 = duplicate of E2 p15 (water outlet temp) - NOT circuit 1 water temp
                 // p7 = HPWF water flow x50 m3/h (0x00 when stopped) - NOT the static pressure (true WPress is E2 p27)
                 // p8 = water pump speed %
+                // p10 = rolling consumed-energy counter kWh (0-255 mod 256), ~1/COP the rate of p11 (produced/consumed); unwrapped to a persistent cumulative total
+                // p11 = rolling produced-energy counter kWh (0-255 mod 256); unwrapped to a persistent cumulative total for HA
                 // p32 = mirrors the circuit 1 water temp carried by 89-17 E1 p6
                 switch (payloadIndex) {
           case  7:                               CAT_MEASUREMENT;              HAFLOW_M3H; PRECISION(2);                    KEY1_PUB_CONFIG_CHECK_ENTITY("WaterFlow");                                 VALUE_F_L(payload[7] * 0.02f, 2); // HPWF m3/h = raw/50, published in m3/h (Daikin Flow stays L/min)
           case  8:                               CAT_MEASUREMENT;              HAPERCENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("WaterPumpSpeed");                             VALUE_u8; // water pump speed % (S Combi only)
+          case 10: { static HitachiEnergyCounterState stConsumed = {0, false, 0, 0xFFFFFFFF}; return hitachiEnergyCounter("EnergyConsumed", payload[10], packetSrc, packetDst, packetType, payloadIndex, payload, EE.hitachiEnergyConsumedKwh, stConsumed); } // rolling consumed-energy counter kWh, ~1/COP the rate of p11 (produced/consumed)
+          case 11: { static HitachiEnergyCounterState stProduced = {0, false, 0, 0xFFFFFFFF}; return hitachiEnergyCounter("EnergyProduced", payload[11], packetSrc, packetDst, packetType, payloadIndex, payload, EE.hitachiEnergyProducedKwh, stProduced); } // = produced heat (LCD "Capacity Total")
+          case 23:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("Zone2RoomTemp");                            VALUE_s8; // zone 2 room temp, raw deg C (also at 21-F3 p14 / 41-E1 p19)
           case 24: return 0; // E3 p24 = setpoint-change flag, not published
           case 26:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("DWHTankUpperTemp");                          VALUE_s8; // TopDHW
-          case 29: return 0; // E3 p29 == E2 p15 (water outlet temp); do not publish as Circuit1WaterTemp
-          case 10: return 0; // E3 p10: byte 10 of shared pti 0x17 is decoded on the F3 side as Zone2Setpoint; do not mark it seen here
-          case 23:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("Zone2RoomTemp");                            VALUE_s8; // zone 2 room temp, raw deg C (also at 21-F3 p14 / 41-E1 p19)
           case 28:                               CAT_MEASUREMENT;              HAPRESSURE_MPA;  PRECISION(1);                KEY1_PUB_CONFIG_CHECK_ENTITY("GasPressure");                               VALUE_u8div10; // p28 = live gas pressure, raw byte = bar = 0.1 MPa
+          case 29: return 0; // E3 p29 == E2 p15 (water outlet temp); do not publish as Circuit1WaterTemp
           default: UNKNOWN_BYTE;
         }
       case 0xE1: return 0; // 89 00 29 E1 shares pti 0x15 with 89 00 17 E1 (decoded: Circuit2WaterTemp/DHWTempSetpoint); do not mark it seen
