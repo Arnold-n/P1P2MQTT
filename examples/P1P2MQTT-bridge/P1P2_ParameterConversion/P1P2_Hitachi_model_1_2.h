@@ -61,7 +61,8 @@ SRC(src); // set char in mqtt_key prefix
 //
 // IU-reported values (src 0x89):
 //   89 00 17 E1 p6  : circuit 1 water temp; 89-17 E1 p8 : circuit 2 water temp; 89-17 E1 p10 : DHWTempSetpoint (reported by the HP)
-//   89 00 29 E2 p5  : status (0x44=off, 0x45=standby, 0x46=heating, 0x48=DHW heating)
+//   89 00 29 E2 p5  : status = 0x40 + operation state:
+//                     0x44=Heat Demand-OFF (off), 0x45=Heat Thermo-OFF (standby), 0x46=Heat Thermo-ON (heating), 0x48=DHW-ON (DHW heating)
 //   89 00 29 E2 p6/p7 : indoor/outdoor expansion valve %; p8 : compressor freq Hz; p9 : stop cause; p10 : current x0.1 A
 //   89 00 29 E2 p14/p15 : water inlet/outlet temp; p18 : DWHTankLowerTemp (capteur inferieur); p20..p26 : OU/heat-exchanger/gas/liquid/outdoor/discharge/evaporator temps; p29/p31 : circuit 1 target water temp
 //   89 00 29 E2 p27 : WATER PRESSURE x0.02 bar
@@ -81,7 +82,9 @@ switch (packetSrc) {
       case 0xE2:
 # if HITACHI_MODEL == 1
         switch (payloadIndex) {
-          case  5:                               CAT_MEASUREMENT;                                                           KEY1_PUB_CONFIG_CHECK_ENTITY("Status");                                    VALUE_u8; // S-Combi status byte (forumconstruire 409341): 0x44=off, 0x45=standby, 0x46=heating, 0x48=DHW heating
+          case  5:                               CAT_MEASUREMENT;              CHECK(1); KEY("Status"); // = 0x40 + operation state
+                if (pubHa) { HADEVICE_ENUM; HAECOMODE; HADEVICE_SELECT_OPTIONS("\"off\",\"cool demand-off\",\"cool thermo-off\",\"cool thermo-on\",\"heat demand-off\",\"heat thermo-off\",\"heat thermo-on\",\"dhw-off\",\"dhw-on\",\"swp-off\",\"swp-on\",\"alarm\",\"unknown\"", "'0':'unknown','64':'off','65':'cool demand-off','66':'cool thermo-off','67':'cool thermo-on','68':'heat demand-off','69':'heat thermo-off','70':'heat thermo-on','71':'dhw-off','72':'dhw-on','73':'swp-off','74':'swp-on','75':'alarm'"); PUB_CONFIG; } // 0x44=heat demand-off, 0x45=heat thermo-off, 0x46=heat thermo-on, 0x48=dhw-on
+                                                    CHECK_ENTITY;                                                                 VALUE_u8;
           case  6:                               CAT_MEASUREMENT;              HAPERCENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("OUExpansionValve");                          VALUE_u8;
           case  7:                               CAT_MEASUREMENT;              HAPERCENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("IUExpansionValve");                          VALUE_u8;
           case  8:                               CAT_MEASUREMENT;              HAFREQ;                                      KEY1_PUB_CONFIG_CHECK_ENTITY("TargetCompressorFrequency");                 VALUE_u8;
