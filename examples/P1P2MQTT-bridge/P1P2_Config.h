@@ -44,6 +44,10 @@
 #define P1P2_Config
 
 // User configurable options: board, ethernet, hw_id, and model *_SERIES
+#include "../../HisenseVRF.h"
+#ifdef HISENSE_VRF
+#include "../../BoundedHex.h"
+#endif
 
 // Define one of these options below
 //#define P1P2MQTT_BRIDGE    // define this for regular operation of P1P2MQTT bridge (ESP8266 + ATmega328 using 250kBaud)
@@ -159,7 +163,11 @@
 #define THROTTLE_VALUE 100 // start with 100% skipping, linearly decreasing 1% each THROTTLE_STEP seconds down to 0% skipping, must be multiple of THROTTLE_STEP_P
 #endif /* H_SERIES */
 
+#ifdef HISENSE_VRF
+#define MQTT_DISCONNECT_CONTINUE 1 // Keep telnet capture working if MQTT is unavailable.
+#else
 #define MQTT_DISCONNECT_CONTINUE 0 // 0 pauses processing packets if mqtt is disconnected (to avoid that changes are lost)
+#endif
                                    // Set to 1 to continue (in case you have no mqtt of want to see changes via telnet or so)
 #define MQTT_DISCONNECT_RESTART 150 // Restart ESP if Mqtt disconnect time larger than this value in seconds (because after WiFi interruption, Mqtt may not reconnect reliably)
 
@@ -177,7 +185,11 @@
                                // 3 only changed parameters except measurements (temperature, flow) and except date/time
                                // first-time parameters are always reported
 
+#ifdef HISENSE_VRF
+#define INIT_OUTPUTMODE 0x0010 // Raw frames on telnet. Climate state is published separately.
+#else
 #define INIT_OUTPUTMODE 0x0002 // outputmode determines output content and channels, can be changed run-time using 'J'/'j' command, 0x0002=MQTT only, 0x0003=MQTT+raw-hex
+#endif
 #ifdef MHI_SERIES
 #define INIT_OUTPUTMODE 0x1303B // normally 13003, but 1303B for initial MHI analysis // outputmode determines output content and channels, can be changed run-time using 'J'/'j' command
 #endif /* MHI_SERIES */
@@ -227,6 +239,10 @@
 #else /* MHI_SERIES || TH_SERIES */
 #define HB 65      // max size of hexbuf, same as P1P2Monitor (model-dependent? 24 might be sufficient)
 #endif /* MHI_SERIES || TH_SERIES */
+#ifdef HISENSE_VRF
+#undef HB
+#define HB HISENSE_FRAME_CAPACITY
+#endif
 #define MQTT_BUFFER_SIZE 2048 // size of ring buffer for MQTT/telnet input handling
 #define MQTT_BUFFER_SPARE 256  // keep a part of buffer reserved for MQTT topic W and telnet input and clean-up
 #define MQTT_BUFFER_SPARE2 128 // during clean-up, keep a part of buffer reserved for MQTT topic W and telnet input

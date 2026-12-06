@@ -108,6 +108,12 @@ Various Rotex models are very similar to Daikin models, often with the initial '
 
 Other Rotex models like the Rotex HPSU Compact series use a CANbus connected controller like the RoConB1, instead of P1/P2. Perhaps these models are supported by the [pyHPSU project](https://github.com/zanac/pyHPSU).
 
+### Hisense VRF
+
+The `Hisense-VRF` PlatformIO environment supports monitoring and control of
+selected Hisense VRF indoor units over H-NET with Home Assistant MQTT discovery.
+See [Hisense VRF setup and supported addresses](doc/Hisense-VRF.md).
+
 ### Hitachi H-link2
 
 Data decoding for a few Hitachi models is available. On one Hitachi system it is possible to monitor of air inlet/outlet, outdoor temperature, gas pipe temperature, compressor temperature and frequency, valve settings, and more.

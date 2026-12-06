@@ -655,8 +655,24 @@ void P1P2MQTT::setDelayTimeout(uint16_t t)
 
 bool P1P2MQTT::writeready(void)
 {
+#ifdef HISENSE_VRF
+  return tx_state == 0;
+#else
   return (tx_buffer_tail == tx_buffer_head);
+#endif
 }
+
+#ifdef HISENSE_VRF
+void P1P2MQTT::cancelScheduledWrite() {
+  const uint8_t saved = SREG;
+  cli();
+  if (tx_state == 99) {
+    tx_buffer_tail = tx_buffer_head;
+    tx_state = 0;
+  }
+  SREG = saved;
+}
+#endif
 
 uint8_t tx_rx_paritycheck;
 uint8_t tx_rx_readbackerror;
@@ -1578,7 +1594,11 @@ int32_t P1P2MQTT::uptime_millisec(void)
 { // returns uptime in ms, wraps in 24.8 days
 #ifdef S_TIMER
 // returns uptime in milliseconds in 8ms resolution, wraps in 24.8 days
-  return (time_millisec & 0x7FFFFFFF);
+  const uint8_t saved = SREG;
+  cli();
+  const int32_t snapshot = time_millisec;
+  SREG = saved;
+  return (snapshot & 0x7FFFFFFF);
 #else
   return -1;
 #endif

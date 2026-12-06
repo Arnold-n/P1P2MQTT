@@ -995,7 +995,9 @@ void onTelnetConnect(String ip) {
 #ifdef F1F2_SERIES
   telnet.println(" for Daikin F1/F2");
 #endif /* F1F2_SERIES */
-#ifdef H_SERIES
+#if defined(HISENSE_VRF)
+  telnet.println(" for Hisense VRF");
+#elif defined(H_SERIES)
   telnet.println(" for Hitachi");
 #endif /* H_SERIES */
 #ifdef MHI_SERIES
@@ -1176,7 +1178,9 @@ void writePseudoPacket(byte* WB, byte rh)
   if (EE.outputMode & 0x0004) clientPublishMqttChar('R', MQTT_QOS_HEX, MQTT_RETAIN_HEX, pseudoWriteBuffer);
   // pseudoWriteBuffer[22] = 'R';
   if (EE.outputMode & 0x0010) printfTelnet_MON("R %s", pseudoWriteBuffer + 22);
+#ifndef HISENSE_VRF
   if ((EE.outputMode & 0x0022) && !mqttDeleting) process_for_mqtt(WB, rh);
+#endif
 }
 
 byte readHex[HB];
@@ -1384,6 +1388,10 @@ byte controlId = 0;
 
 #include "P1P2_ParameterConversion.h"
 
+#ifdef HISENSE_VRF
+static void hisenseMqttReconnect();
+#endif
+
 void reportOnlineRestartData(void) {
   //                      SUB? Reset?
   // mqttConnected == 1 :              this function should not be called
@@ -1401,7 +1409,12 @@ void reportOnlineRestartData(void) {
       throttleValue = THROTTLE_VALUE;
       pseudo0F = 9;
     }
-    if (mqttConnected == 2) mqttSubscribe();
+    if (mqttConnected == 2) {
+#ifdef HISENSE_VRF
+      hisenseMqttReconnect();
+#endif
+      mqttSubscribe();
+    }
     mqttConnected = 1;
   }
 }
@@ -1626,7 +1639,13 @@ void loadData() {
   loadRTC();  // overwrites data from RTC, but only if doubleResetData signature matches and version/length match
 }
 
+#ifdef HISENSE_VRF
+static void hisenseSubscribeClimateCommands();
+#endif
 void mqttSubscribe() {
+#ifdef HISENSE_VRF
+  hisenseSubscribeClimateCommands();
+#endif
   saveTopic();
   // subscribe to P1P2/W and P1P2/W/<bridgename>
   topicCharGeneric('W');
@@ -1687,6 +1706,17 @@ void mqttSubscribe() {
 }
 
 void onMqttConnect(bool sessionPresent) {
+#ifdef HISENSE_VRF
+  // Clear retained availability before upstream birth says online.
+  char outdoorTopic[80];
+  snprintf(outdoorTopic, sizeof(outdoorTopic), "hisense/%06x/outdoor/availability", ESP.getChipId());
+  mqttClient.publish(outdoorTopic, 1, true, "offline");
+  for (uint8_t i=0;i<6;i++) {
+    char topic[80];
+    snprintf(topic,sizeof(topic),"hisense/%06x/01%02u/availability",ESP.getChipId(),i+2);
+    mqttClient.publish(topic,1,true,"offline");
+  }
+#endif
   // postpone to main loop mqttSubscribe();
   mqttConnected = 2;
 }
@@ -2717,7 +2747,9 @@ void handleCommand(char* cmdString) {
               printfTopicS("C set counter request mode (Daikin E-series only)");
               printfTopicS("E/F parameter write command (Daikin E/F-series only)");
 #ifdef H_SERIES
+#ifndef HISENSE_VRF
               printfTopicS("Z send Hitachi command (Hitachi only)");
+#endif
 #endif /* H_SERIES */
               printfTopicS("W raw packet write command");
               printfTopicS("T write delay");
@@ -2731,7 +2763,7 @@ void handleCommand(char* cmdString) {
               printfTopicS("E error mask (default 0x7F, Hitachi 0x3B)");
 #endif /* MHI_SERIES || TH_SERIES */
               break;
-#ifdef H_SERIES
+#if defined(H_SERIES) && !defined(HISENSE_VRF)
     case 'z':
     case 'Z': // send command for Hitachi
               if (readyToWrite != 2) {
@@ -2851,6 +2883,15 @@ void handleCommand(char* cmdString) {
               }
               // fallthrough for 'V' command handled both by P1P2MQTT-bridge and P1P2Monitor
     default : // printfTopicS("To ATmega: ->%s<-", cmdString);
+#ifdef HISENSE_VRF
+              // Only diagnostics and receiver settings may reach the ATmega.
+              if (cmdString[0] != 'V' && cmdString[0] != 'v' &&
+                  cmdString[0] != 'E' && cmdString[0] != 'e' &&
+                  cmdString[0] != 'X' && cmdString[0] != 'x') {
+                printfTopicS(HISENSE_VRF_NAME ": command not forwarded");
+                break;
+              }
+#endif
               Serial.print(F(SERIAL_MAGICSTRING));
               Serial.println((char *) cmdString);
               if ((cmdString[0] == 'k') || (cmdString[0] == 'K')) {
@@ -2863,6 +2904,9 @@ void handleCommand(char* cmdString) {
 }
 
 bool OTAbusy = 0;
+#ifdef HISENSE_VRF
+#include "HisenseVRFMQTT.h"
+#endif
 
 void onMqttMessage(char* topic, char* payload, const AsyncMqttClientMessageProperties& properties,
                    const size_t& len, const size_t& index, const size_t& total) {
@@ -2903,6 +2947,9 @@ void onMqttMessage(char* topic, char* payload, const AsyncMqttClientMessagePrope
   }
   // continue only for fully received payload which are not too long and/or are to be deleted
 
+#ifdef HISENSE_VRF
+  if (!mqttDeleting && hisenseClimateCommand(topic, MQTT_payload, total, properties.retain)) return;
+#endif
   // save current mqttTopic before changing it, restore it before returning!
   saveTopic();
 
@@ -3209,6 +3256,9 @@ void reportState(void) {
 
 void printWelcome(bool includeParams) {
   printfTopicS(WELCOMESTRING);
+#ifdef HISENSE_VRF
+  printfTopicS("Hisense VRF requires matching ATmega firmware");
+#endif
 #ifdef E_SERIES
   printfTopicS("Compiled %s %s for Daikin E-Series", __DATE__, __TIME__);
 #endif /* E_SERIES */
@@ -3221,7 +3271,9 @@ void printWelcome(bool includeParams) {
 #ifdef M_SERIES
   printfTopicS("Compiled %s %s for Mitsubishi ", __DATE__, __TIME__);
 #endif /* M_SERIES */
-#ifdef H_SERIES
+#if defined(HISENSE_VRF)
+  printfTopicS("Compiled %s %s for Hisense VRF", __DATE__, __TIME__);
+#elif defined(H_SERIES)
   printfTopicS("Compiled %s %s for Hitachi", __DATE__, __TIME__);
 #endif /* H_SERIES */
 #ifdef MHI_SERIES
@@ -3760,6 +3812,9 @@ void loop() {
   // OTA
   ArduinoOTA.handle();
 #endif /* ARDUINO_OTA */
+#ifdef HISENSE_VRF
+  hisenseTick();
+#endif
 
 #define TIMESTEP 5
   if ((EE.useTZ > 1) || ((EE.useTZ == 1) && EE.userTZ[0])) {
@@ -4091,6 +4146,15 @@ void loop() {
             // ignore empty line
           } else if ((readBuffer[0] == 'R') && (serial_rb > 32)){
             // read hex data, verify CRC or CS
+#ifdef HISENSE_VRF
+            uint16_t rh = 0;
+            if (!p1p2ParseHex(readBuffer + 32, readHex, HB, rh)) {
+              printfTopicS("Invalid or oversized hex input; entire frame rejected (capacity %i)", HB);
+              // Do not index or checksum an incomplete buffer. Retain evidence.
+              if (EE.outputMode & 0x2000) clientPublishMqttChar('R', MQTT_QOS_HEX, MQTT_RETAIN_HEX, readBuffer);
+              rh = 0;
+            }
+#else
             int rbp = 32; // 20-char TZ and 10-char relative time stamp
             int n, rbtemp;
             byte rh = 0;
@@ -4103,6 +4167,7 @@ void loop() {
               printfTopicS("Unexpected input buffer full/overflow, received %i, ignoring remainder", rh);
               rh = RB;
             }
+#endif
 #if (defined MHI_SERIES || defined M_SERIES)
             if ((rh > 1) || (rh == 1) && !CS_GEN)
 #elif defined H_SERIES
@@ -4118,6 +4183,9 @@ void loop() {
               for (uint8_t i = 0; i < rh; i++) cs += readHex[i];
               if ((!CS_GEN) || (cs == readHex[rh]))
 #elif defined H_SERIES
+#ifdef HISENSE_VRF
+              const bool validHFrame = p1p2ValidHFrame(readHex, rh, readBuffer[22] == 'P');
+#endif
               bool isAck = false;
               uint8_t cxor = 0;
               if (rh == 2 && readHex[1] == 0x06) { // Ack packet
@@ -4126,7 +4194,11 @@ void loop() {
                 rh--;
                 for (uint8_t i = 1; i < rh; i++) cxor ^= readHex[i]; // First byte is not included in xor
               }
-              if (isAck || (cxor == readHex[rh])) // valid Ack packet or valid XOR
+#ifdef HISENSE_VRF
+              if (validHFrame)
+#else
+              if (isAck || (cxor == readHex[rh]))
+#endif
 #else /* MHI_SERIES  || M_SERIES || H_SERIES */
               if (CRC_GEN) rh--;
               // rh is packet length (not counting CRC byte readHex[rh])
@@ -4141,11 +4213,20 @@ void loop() {
               if ((!CRC_GEN) || (crc == readHex[rh]))
 #endif /* MHI_SERIES  || M_SERIES || H_SERIES */
               {
+#ifdef HISENSE_VRF
+                if (!mqttHexReceived && readBuffer[22] != 'P' && !isAck) {
+                  const uint32_t now = millis();
+                  if (readHex[0] == 0xf3) hisenseOutdoor.receive(readHex, rh + 1, now);
+                  else hisenseReceiveRoom(readHex, rh + 1, now);
+                }
+#endif
                 if (((EE.outputMode & 0x0001) && (readBuffer[22] != 'P')) || ((EE.outputMode & 0x0004) && (readBuffer[22] == 'P')) ) {
                   clientPublishMqttChar('R', MQTT_QOS_HEX, MQTT_RETAIN_HEX, readBuffer);
                 }
                 if (EE.outputMode & 0x0010) printfTelnet_MON("R %s", readBuffer + 22);
+#ifndef HISENSE_VRF
                 if ((EE.outputMode & 0x0022) && !mqttDeleting) process_for_mqtt(readHex, rh);
+#endif
                 if ((readHex[0] == 0x00) && (readHex[1] == 0x00) && (readHex[2] == 0x0E)) pseudo0B = pseudo0C = 9; // Insert pseudo packet 40000B/0C in output serial after 00000E
 #ifndef W_SERIES
                 if ((readHex[0] == 0x00) && (readHex[1] == 0x00) && (readHex[2] == 0x0F)) {
@@ -4163,6 +4244,10 @@ void loop() {
                   if (ATmega_uptime < ATmega_uptime_prev) {
                     // unexpected ATmega reboot detected, flush ATmega's serial input
                     printfTopicS("ATmega reboot detected");
+#ifdef HISENSE_VRF
+                    for (uint8_t i=0;i<6;i++) hisenseRooms[i]=HisenseVRF::Room();
+                    hisenseOutdoor = HisenseVRF::Outdoor();
+#endif
                     delay(200);
                     ATmega_dummy_for_serial();
                   }

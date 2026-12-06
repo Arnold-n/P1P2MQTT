@@ -68,10 +68,13 @@
 
 #include <inttypes.h>
 #include "Arduino.h"
+#include "HisenseVRF.h"
 
 // Configuration options
 //#define MEASURE_LOAD                // measures irq processing time
+#ifndef HISENSE_VRF
 #define SW_SCOPE                    // records timing info of P1/P2 bus falling edges of start of the packets
+#endif
 #define SWS_FAKE_ERR_CNT 3000       // one fake error generated (per error type) per SWS_FAKE_ERR_CNT checks
 #ifdef H_SERIES
 #define ALLOW_PAUSE_BETWEEN_BYTES 20 // If there is a pause between bytes on the bus which is longer than a 1/4 bit time,
@@ -95,7 +98,10 @@
 #define ADC_AVG_SHIFT 4     // sum 16 = 2^ADC_AVG_SHIFT samples before doing min/max check
 #define ADC_CNT_SHIFT 4     // sum 16384 = 2^(16-ADC_CNT_SHIFT) samples to V0avg/V1avg
 
-#ifdef H_SERIES
+#if defined(HISENSE_VRF)
+#define TX_BUFFER_SIZE 16 // Queue a complete 15-byte B3 frame before transmission
+#define RX_BUFFER_SIZE HISENSE_RX_RING_CAPACITY
+#elif defined(H_SERIES)
 // H-link2 uses larger packets
 // increase RX_BUFFER_SIZE from 65 to 85 for two packets xx0029 without pause in between
 #define TX_BUFFER_SIZE 85  // write buffer size (1 more than max size needed)
@@ -200,6 +206,9 @@ public:
 	static void flushInput();
 	static void flushOutput();
 	static bool writeready();
+#ifdef HISENSE_VRF
+        static void cancelScheduledWrite();
+#endif
 	static void write(uint8_t byte);
 	static void setDelay(uint16_t t);
 	static void setDelayTimeout(uint16_t t);
