@@ -31,6 +31,8 @@
  *
  */
 
+#include "../../HisenseVRF.h"
+
 #ifndef MHI_SERIES
 #define PSEUDO_PACKETS   // adds pseudopacket to serial output with ATmega status info
 #endif
@@ -57,7 +59,7 @@
 #define MONITORCONTROL   // enables P1P2 bus writing (as auxiliary controller and/or for requesting counters)
 #endif /* (defined E_SERIES || defined F_SERIES) */
 
-#if (defined H_SERIES)
+#if defined(H_SERIES) && !defined(HISENSE_VRF)
 #define MONITORACK // enables P1P2 bus writing to acknowledge received packets
 #endif /* (defined H_SERIES) */
 
@@ -277,6 +279,11 @@
 #define WB_SIZE 65
 #define RB_SIZE 65
 #endif /* H_SERIES */
+
+#ifdef HISENSE_VRF
+#undef RB_SIZE
+#define RB_SIZE HISENSE_FRAME_CAPACITY
+#endif
 
 #define INIT_ECHO 1         // defines whether written data is read back and verified against written data (advise to keep this 1)
 #define INIT_SCOPE 0        // defines whether scopemode, recording timing info, is on/off at start (advise to keep this 0)

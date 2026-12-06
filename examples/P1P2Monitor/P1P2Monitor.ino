@@ -226,6 +226,9 @@ void initEEPROM() {
 }
 
 P1P2MQTT P1P2MQTT;
+#ifdef HISENSE_VRF
+#include "HisenseVRFControl.h"
+#endif
 
 static uint16_t sd = INIT_SD;           // delay setting for each packet written upon manual instruction (changed to 50ms which seems to be a bit safer than 0)
 static uint16_t sdto = INIT_SDTO;       // time-out delay (applies both to manual instructed writes and controller writes)
@@ -332,7 +335,9 @@ void printWelcomeString(byte ign) {
 #ifdef F1F2_SERIES
   Serial.print(F(" F1F2-series"));
 #endif /* F1F2_SERIES */
-#ifdef H_SERIES
+#if defined(HISENSE_VRF)
+  Serial.print(F(" Hisense VRF"));
+#elif defined(H_SERIES)
   Serial.print(F(" H-series"));
 #endif /* H_SERIES */
 #ifdef T_SERIES
@@ -871,6 +876,9 @@ void restartData() {
 #endif /* EF_SERIES */
 
 void loop() {
+#ifdef HISENSE_VRF
+  HisenseVRFControl::tick(P1P2MQTT.uptime_millisec());
+#endif
   uint16_t temp;
   uint16_t temphex;
   int wb = 0;
@@ -1307,8 +1315,17 @@ byte writeBudget_prev = 0;
                       Serial_println(echo);
                       break;
 #endif /* MHI_SERIES || TH_SERIES */
+#ifdef HISENSE_VRF
+            case 'Y':
+                      HisenseVRFControl::command(RSp, P1P2MQTT.uptime_millisec());
+                      break;
+#endif
             case 'w':
             case 'W':
+#ifdef HISENSE_VRF
+                      Serial_println(F("* " HISENSE_VRF_NAME ": W command rejected"));
+                      break;
+#endif
 #ifdef EF_SERIES
                       if (CONTROL_ID) {
                         // in L1/L5 mode, insert message in time allocated for (E-Series:) 40F030 or (F-Series:) 40F03X time slot
@@ -1801,6 +1818,9 @@ byte writeBudget_prev = 0;
       readError = 0xFF;
     }
     for (int i = 0; i < nread; i++) readError |= EB[i];
+#ifdef HISENSE_VRF
+    if (nread > 0) HisenseVRFControl::receive(RB, nread, readError, P1P2MQTT.uptime_millisec());
+#endif
     if (skipPackets) {
       if ((skipPackets == SKIP_PACKETS) && !delta) {
         Serial_print(F("* Always skipping first packet if delta == 0. readerror = 0x"));
