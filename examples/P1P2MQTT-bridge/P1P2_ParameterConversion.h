@@ -42,6 +42,8 @@
 #ifndef P1P2_ParameterConversion
 #define P1P2_ParameterConversion
 
+void saveEEPROM(); // defined in P1P2MQTT-bridge.ino, used to persist unwrapped rolling counters
+
 #define CAT_SETTING       { mqttTopic[ mqttTopicCatChar ] = 'S'; } // system settings, setpoints (even if WD)
 #define CAT_TEMP          { mqttTopic[ mqttTopicCatChar ] = 'T'; maxOutputFilter = 1; } // temperature measurements
 #define CAT_MEASUREMENT   { mqttTopic[ mqttTopicCatChar ] = 'M'; maxOutputFilter = 1; } // other measurements
@@ -3475,6 +3477,39 @@ byte fieldSettingPublishNr = 0xF1; // 0xF1 = ready
 #ifdef H_SERIES
 char mqtt_value_text_buffer[MQTT_VALUE_LEN]; // buffer for text values, used by H_SERIES
 byte readyToWrite = 2; // 0 = writing, 1 = write echo received or first RC message, 2 = ready to write, RC confirmation received
+
+// RAM-only bookkeeping for one rolling energy counter (the cumulative kWh total itself is in EEPROM)
+struct HitachiEnergyCounterState {
+  byte     last;      // last raw rolling-counter value seen
+  bool     init;      // first frame after boot seen
+  uint32_t flushed;   // last total flushed to EEPROM (flush every 10 kWh to spare flash)
+  uint32_t cfgTotal;  // last total for which the HA config was published
+};
+
+// Helper for the two rolling 0-255 kWh energy counters in the Hitachi E3 frame (p10 consumed, p11 produced):
+// unwrap the mod-256 counter into the cumulative total `kwh` (persisted in EEPROM, flushed every 10 kWh),
+// and publish it as a kWh counter entity. The HA config is published directly (not via pubHa) because E3
+// p10 shares pti 0x17 with 21-F3 p10, which marks the byte first.
+int hitachiEnergyCounter(const char* key, byte raw, byte packetSrc, byte packetDst, byte packetType, byte payloadIndex, byte* payload,
+                         uint32_t &kwh, HitachiEnergyCounterState &st) {
+  if (!st.init) { // first frame after boot: resync the unwrap baseline, EEPROM total stays as-is
+    st.last = raw; st.init = true; st.flushed = kwh; st.cfgTotal = 0xFFFFFFFF;
+  } else {
+    int delta = ((int)raw - (int)st.last + 256) % 256;
+    if (delta >= 1 && delta <= 16) { kwh += delta; st.last = raw; } // forward step incl. wrap
+    else if (raw != st.last) { st.last = raw; }                     // backwards jump: resync, do not add
+  }
+  if (kwh - st.flushed >= 10) { st.flushed = kwh; saveEEPROM(); }   // flush every 10 kWh
+  CAT_COUNTER; HAKWH; CHECK(1); strncpy(mqttTopic + mqttTopicPrefixLength, key, mymin(MQTT_TOPIC_LEN - mqttTopicPrefixLength, strlen(key) + 1)); mqttTopic[MQTT_TOPIC_LEN - 1] = '\0'; HACONFIG;
+  if (pubHa || kwh != st.cfgTotal) {
+    if (!publishHomeAssistantConfig(deviceSubName, haDevice, haEntity, haEntityCategory, haPrecision, haButtonDeviceClass, useSrc)) return 0;
+    st.cfgTotal = kwh;
+  }
+  CHECK_ENTITY;
+  snprintf(mqtt_value, MQTT_VALUE_LEN, "%u", (unsigned int)kwh);
+  publishEntityByte(packetSrc, packetType, payloadIndex, payload, mqtt_value, 1);
+  return 0;
+}
 #endif /* H_SERIES */
 
 byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte payloadIndex, byte* payload, byte bitNr) {

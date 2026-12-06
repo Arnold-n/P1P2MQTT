@@ -198,6 +198,10 @@ typedef struct EEPROMSettings {
   uint8_t setpointHeatingMax;
   bool useAirIntake;
 #endif /* F_SERIES */
+#ifdef H_SERIES
+  uint32_t hitachiEnergyProducedKwh;
+  uint32_t hitachiEnergyConsumedKwh;
+#endif /* H_SERIES */
 };
 
 EEPROMSettings EE;
@@ -2267,6 +2271,15 @@ void loadEEPROM() {
     saveEEPROM();
   }
 #endif /* E_SERIES */
+#ifdef H_SERIES
+  if (EE.EE_version < 10) {
+    delayedPrintfTopicS("Upgrade EEPROM_version to 10");
+    EE.EE_version = 10;
+    EE.hitachiEnergyProducedKwh = 0;
+    EE.hitachiEnergyConsumedKwh = 0;
+    saveEEPROM();
+  }
+#endif /* H_SERIES */
   delayedPrintfTopicS("Loaded EEPROM_version %i", EE.EE_version);
 }
 
