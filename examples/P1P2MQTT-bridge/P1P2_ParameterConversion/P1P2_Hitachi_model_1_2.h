@@ -64,6 +64,7 @@ SRC(src); // set char in mqtt_key prefix
 //   89 00 29 E2 p5  : status = 0x40 + operation state:
 //                     0x44=Heat Demand-OFF (off), 0x45=Heat Thermo-OFF (standby), 0x46=Heat Thermo-ON (heating), 0x48=DHW-ON (DHW heating)
 //   89 00 29 E2 p6/p7 : indoor/outdoor expansion valve %; p8 : compressor freq Hz; p9 : stop cause (Modbus reg 1213 DI); p10 : current x0.1 A
+//   89 00 29 E2 p13 : circuit 2 mixing valve position % (echoed at 41-E1 p37)
 //   89 00 29 E2 p14/p15 : water inlet/outlet temp; p18 : DWHTankLowerTemp (capteur inferieur); p20..p26 : OU/heat-exchanger/gas/liquid/outdoor/discharge/evaporator temps; p29/p31 : circuit 1 target water temp
 //   89 00 29 E2 p27 : WATER PRESSURE x0.02 bar
 //   89 00 29 E3 p7  : WaterFlow = HPWF, raw/50 = m3/h (0x00 when stopped); published as m3/h for HA
@@ -93,6 +94,7 @@ switch (packetSrc) {
                 if (pubHa) { HADEVICE_ENUM; HAECOMODE; topicCharSpecific('P'); HACONFIGMESSAGE_ADD("\"val_tpl\":\"{%% set modes={'0':'none','1':'thermo-off'} %%}{{ modes[value] if (value) in modes.keys() else 'unknown' }}\",\"options\":[\"none\",\"thermo-off\",\"unknown\"],"); PUB_CONFIG; }
                                                     CHECK_ENTITY;                                                                 VALUE_u8;
           case 10:                               CAT_MEASUREMENT;              HACURRENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("HeatpumpIntensity");                         VALUE_u8; // forum: courant absorbé (x0.1 A)
+          case 13:                               CAT_MEASUREMENT;              HAPERCENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("Circuit2MixingValve");                        VALUE_u8; // mixing valve position % (circuit 2 only); echoed at 41-E1 p37
           case 14:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("IUAirInletTemperature");                     VALUE_s8; // S-Combi: p14 = temp entree eau
           case 15:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("IUAirOutletTemperature");                    VALUE_s8; // S-Combi: p15 = temp sortie eau
           case 18:                               CAT_TEMP;                     HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("DWHTankLowerTemp");                          VALUE_s8; // Yutaki S-Combi: 0x35=53C capteur inferieur (TDHW)
