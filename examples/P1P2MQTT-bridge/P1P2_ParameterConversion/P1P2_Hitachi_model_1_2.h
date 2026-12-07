@@ -321,6 +321,12 @@ switch (packetSrc) {
       case 0xF3:                               CAT_SETTING;
                 switch (payloadIndex) {
         case 10:                               HACONFIG; CAT_TEMP;            HATEMP0;                                      KEY1_PUB_CONFIG_CHECK_ENTITY("Zone2Setpoint");                             VALUE_s8; // zone 2 ROOM setpoint, integer deg C on the bus; echoed at 41-E1 p15
+        case  7: { // anti-legionella temperature setting written by the remote; manual config publish, no CHECK: pti 0x17 is shared with 89-29 E3 and the E-side seen bits must stay untouched
+          static bool cfgAntiLeg = false; static byte lastAntiLeg = 0xFF;
+          CAT_TEMP; HATEMP0; KEY("AntiLegionellaTemp"); HACONFIG;
+          if (!cfgAntiLeg) { if (!publishHomeAssistantConfig(deviceSubName, haDevice, haEntity, haEntityCategory, haPrecision, haButtonDeviceClass, useSrc)) return 0; cfgAntiLeg = true; }
+          if (payload[7] != lastAntiLeg) { lastAntiLeg = payload[7]; value_s8(packetSrc, packetType, payloadIndex, payload, mqtt_value); publishEntityByte(packetSrc, packetType, payloadIndex, payload, mqtt_value, 1); }
+          return 0; }
         // F1 p19 / F3 p31 (circuit water flow temps) deliberately not decoded: they do not match the remote display.
         // 21 00 29 F3 and 89 00 29 E3 share pti 0x17; all other F3 bytes return 0 so the E-side bytes stay unseen:
         case 15: return 0; // F3 p15 = transient setpoint-change flag
