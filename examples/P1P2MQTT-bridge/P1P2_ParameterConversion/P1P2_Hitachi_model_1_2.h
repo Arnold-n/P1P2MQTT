@@ -57,6 +57,7 @@ SRC(src); // set char in mqtt_key prefix
 // Setpoints (sent by the remote in its F-polls, echoed by 41-E1 and IU 89-17) - read-only monitoring:
 //   21 00 29 .. F2 p6  : DHW setpoint (raw deg C) -> 89-17 p10 (DHWTempSetpoint)
 //   21 00 29 .. F3 p10 : Zone2Setpoint, zone 2 ROOM setpoint (raw deg C) -> 41-E1 p15
+//   21 00 29 .. F5 p5  : DHW demand mode: bit5 = ECO (0x01 standard / 0x21 ECO); no IU-side mirror seen
 //   41 00 29 .. E1 p8  : status bits: bit4 = circuit 1 run (0x37 on / 0x27 off), bit5 = circuit 2 run (0x37 on / 0x17 off),
 //                        bit2 = DHW tank run (0x37 on / 0x33 off), bit0 = circuit 1 comfort (0 = ECO), bit1 = circuit 2 comfort (0 = ECO)
 //   21 00 29 .. F1 p19 / F3 p31 : circuit water flow temps - do not match the remote display; not decoded
@@ -348,7 +349,15 @@ switch (packetSrc) {
         case 29: return 0; // F3 p29 = E3 p29 = outlet-temp duplicate
         default: return 0; // do not mark the shared pti 0x17 bytes as seen
       }
-      default: return 0; // F1/F2/F4/F5: 21 00 29 Fx shares its pti with 89 00 29 Ex (same pti), so processing them would mark the E-side bytes as seen and block their HA config publish
+      case 0xF5: switch (payloadIndex) {
+        case 5:           CAT_MEASUREMENT;     switch (bitNr) { // DHW demand mode byte: bit5 = ECO (0x01 standard / 0x21 ECO)
+          case 8: bcnt = 15; BITBASIS;
+          case 5:                                                                                                         KEYBIT_PUB_CONFIG_PUB_ENTITY("DHWEco");
+          default: UNKNOWN_BIT;
+        }
+        default: return 0; // other F5 bytes share pti 0x19 with 89-29 E5; do not mark them seen
+      }
+      default: return 0; // F1/F2/F4: 21 00 29 Fx shares its pti with 89 00 29 Ex (same pti), so processing them would mark the E-side bytes as seen and block their HA config publish
     }
     // type 1 of message has length 0x12
     case 0x12:                                 CAT_SETTING;

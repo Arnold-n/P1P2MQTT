@@ -647,7 +647,7 @@ const PROGMEM uint32_t bytestart[PCKTP_ARR_SZ] = {   0,  20,  40,  60,  80, 100,
 
 # else /* HITACHI_MODEL */
 
-#define sizePayloadBitsSeen 15 // for Hitachi model 1 or 2, but not for Toshiba
+#define sizePayloadBitsSeen 16 // for Hitachi model 1 or 2, but not for Toshiba
 
 #define PCKTP_ARR_SZ 0x2D
 //byte pti                                      =   0..F  (0..7 for 000008..00000F, 8..F for 400008..40000F)                           10-14                           15-1E                                             1F-20                                               2A       2B     2C
