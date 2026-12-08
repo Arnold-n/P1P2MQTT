@@ -61,6 +61,7 @@ SRC(src); // set char in mqtt_key prefix
 //
 // IU-reported values (src 0x89):
 //   89 00 17 E1 p6  : circuit 1 water temp; 89-17 E1 p8 : circuit 2 water temp; 89-17 E1 p10 : DHWTempSetpoint (reported by the HP)
+//   89 00 17 E1 p13 : status byte, bit5 = defrost (0x0E in normal operation, 0x2E while defrosting)
 //   89 00 29 E2 p5  : status = 0x40 + operation state:
 //                     0x44=Heat Demand-OFF (off), 0x45=Heat Thermo-OFF (standby), 0x46=Heat Thermo-ON (heating), 0x48=DHW-ON (DHW heating)
 //   89 00 29 E2 p6/p7 : indoor/outdoor expansion valve %; p8 : compressor freq Hz; p9 : stop cause (0=running, 1=thermo-off); p10 : current x0.1 A
@@ -227,6 +228,11 @@ switch (packetSrc) {
         case  6:                               CAT_TEMP;                     HATEMP0;                                       KEY1_PUB_CONFIG_CHECK_ENTITY("Circuit1WaterTemp");                         VALUE_s8; // E3 p32 mirrors it, E3 p29 is the outlet temp
         case  8:                               CAT_TEMP;                     HATEMP0;                                       KEY1_PUB_CONFIG_CHECK_ENTITY("Circuit2WaterTemp");                         VALUE_s8;
         case 10:                               CAT_TEMP;                     HATEMP0;                                       KEY1_PUB_CONFIG_CHECK_ENTITY("DHWTempSetpoint");                           VALUE_s8; // DHW temp reported by the HP itself (src 0x89 = IU); follows the remote DHW setpoint (21-F2 p6)
+        case 13:                               CAT_MEASUREMENT;              switch (bitNr) { // status byte: 0x0E in normal operation, 0x2E while defrosting
+          case 8: bcnt = 12; BITBASIS;
+          case 5:                                                                                                         KEYBIT_PUB_CONFIG_PUB_ENTITY("Defrosting");
+          default: UNKNOWN_BIT;
+        }
         default: UNKNOWN_BYTE;
       }
       default: UNKNOWN_BYTE;
