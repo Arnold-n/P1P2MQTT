@@ -57,6 +57,7 @@ SRC(src); // set char in mqtt_key prefix
 // Setpoints (sent by the remote in its F-polls, echoed by 41-E1 and IU 89-17) - read-only monitoring:
 //   21 00 29 .. F2 p6  : DHW setpoint (raw deg C) -> 89-17 p10 (DHWTempSetpoint)
 //   21 00 29 .. F3 p10 : Zone2Setpoint, zone 2 ROOM setpoint (raw deg C) -> 41-E1 p15
+//   21 00 29 .. F2 p16 : packed ECO offset temps: high nibble = circuit 1, low nibble = circuit 2 (0x33 = 3/3)
 //   21 00 29 .. F5 p5  : DHW demand mode: bit5 = ECO (0x01 standard / 0x21 ECO); no IU-side mirror seen
 //   41 00 29 .. E1 p8  : status bits: bit4 = circuit 1 run (0x37 on / 0x27 off), bit5 = circuit 2 run (0x37 on / 0x17 off),
 //                        bit2 = DHW tank run (0x37 on / 0x33 off), bit0 = circuit 1 comfort (0 = ECO), bit1 = circuit 2 comfort (0 = ECO)
@@ -348,6 +349,15 @@ switch (packetSrc) {
         case 24: return 0; // F3 p24 = transient setpoint-change flag
         case 29: return 0; // F3 p29 = E3 p29 = outlet-temp duplicate
         default: return 0; // do not mark the shared pti 0x17 bytes as seen
+      }
+      case 0xF2: switch (payloadIndex) {
+        case 16:          CAT_TEMP; HATEMP0;    switch (bitNr) { // packed ECO offset temps (deg C): bits 4..7 = circuit 1, bits 0..3 = circuit 2 (0x33 = 3/3)
+          case 8: bcnt = 16; BITBASIS;
+          case 4 ... 7 :                                                                                                  KEYBITS_PUB_CONFIG_PUB_ENTITY(4, 7, "Circuit1EcoOffset");
+          case 0 ... 3 :                                                                                                  KEYBITS_PUB_CONFIG_PUB_ENTITY(0, 3, "Circuit2EcoOffset");
+          default: UNKNOWN_BIT;
+        }
+        default: return 0; // other F2 bytes share pti 0x16 with 89-29 E2; do not mark them seen
       }
       case 0xF5: switch (payloadIndex) {
         case 5:           CAT_MEASUREMENT;     switch (bitNr) { // DHW demand mode byte: bit5 = ECO (0x01 standard / 0x21 ECO)
