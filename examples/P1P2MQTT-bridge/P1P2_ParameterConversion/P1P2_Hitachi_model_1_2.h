@@ -57,7 +57,8 @@ SRC(src); // set char in mqtt_key prefix
 // Setpoints (sent by the remote in its F-polls, echoed by 41-E1 and IU 89-17) - read-only monitoring:
 //   21 00 29 .. F2 p6  : DHW setpoint (raw deg C) -> 89-17 p10 (DHWTempSetpoint)
 //   21 00 29 .. F3 p10 : Zone2Setpoint, zone 2 ROOM setpoint (raw deg C) -> 41-E1 p15
-//   41 00 29 .. E1 p8  : run/stop bits: bit4 = circuit 1 (0x37 on / 0x27 off), bit5 = circuit 2 (zone 2, 0x37 on / 0x17 off)
+//   41 00 29 .. E1 p8  : status bits: bit4 = circuit 1 run (0x37 on / 0x27 off), bit5 = circuit 2 run (0x37 on / 0x17 off),
+//                        bit0 = circuit 1 comfort (0 = ECO), bit1 = circuit 2 comfort (0 = ECO); 0x37 comfort+comfort
 //   21 00 29 .. F1 p19 / F3 p31 : circuit water flow temps - do not match the remote display; not decoded
 //
 // IU-reported values (src 0x89):
@@ -442,10 +443,12 @@ switch (packetSrc) {
     case 0x29: switch (payload[4])  { // payload[4] can be 0xE1..0xE5, seen E1 only; E1 mirrors the remote's setpoints (Yutaki S-Combi): p15 = zone 2 setpoint
       case 0xE1:                               CAT_SETTING;
                 switch (payloadIndex) {
-        case  8:                               CAT_MEASUREMENT;              switch (bitNr) { // run/stop byte: bit4 = circuit 1 (0x37 on / 0x27 off), bit5 = circuit 2 (zone 2, 0x37 on / 0x17 off)
+        case  8:                               CAT_MEASUREMENT;              switch (bitNr) { // status byte: bit4 = circuit 1 run, bit5 = circuit 2 run, bit0 = circuit 1 comfort (0 = ECO), bit1 = circuit 2 comfort (0 = ECO)
           case 8: bcnt = 13; BITBASIS;
           case 4:                                                                                                         KEYBIT_PUB_CONFIG_PUB_ENTITY("Circuit1On");
           case 5:                                                                                                         KEYBIT_PUB_CONFIG_PUB_ENTITY("Circuit2On");
+          case 0:                                                                                                         KEYBIT_PUB_CONFIG_PUB_ENTITY_INV("Circuit1Eco");
+          case 1:                                                                                                         KEYBIT_PUB_CONFIG_PUB_ENTITY_INV("Circuit2Eco");
           default: UNKNOWN_BIT;
         }
         case 11: return 0; // 41-E1 p11 = DHW setpoint echo, not published: the write path through it does not work
