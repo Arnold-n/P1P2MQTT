@@ -362,12 +362,15 @@ switch (packetSrc) {
   // new in v0.9.45 / v0.9.55
   case 0x19: switch (packetType) {
     case 0x09: UNKNOWN_BYTE;
-    case 0x0A: switch (payloadIndex) {
-      case  5  : HACONFIG; CAT_TEMP;        HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Tgas");                         VALUE_u8; // Temperature_Gas
-      case  6  : HACONFIG; CAT_TEMP;        HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Tliq");                         VALUE_u8; // Temperature_liquid // so this is not a checksum
-      cefault  : UNKNOWN_BYTE;
+    case 0xF0: switch (payloadIndex) { // virtual packet with registers (from all 19 00 xx packets) and derived flags, see P1P2_Hitachi_Yutaki_S.h
+      case YUTAKI_TGAS      : HACONFIG; CAT_TEMP;        HATEMP0;            KEY1_PUB_CONFIG_CHECK_ENTITY("Tgas");       VALUE_u8; // Temperature_Gas
+      case YUTAKI_TLIQ      : HACONFIG; CAT_TEMP;        HATEMP0;            KEY1_PUB_CONFIG_CHECK_ENTITY("Tliq");       VALUE_u8; // Temperature_Liquid
+      case YUTAKI_DEFROST   : HACONFIG; CAT_MEASUREMENT; HADEVICE_BINSENSOR; KEY1_PUB_CONFIG_CHECK_ENTITY("Defrost");    VALUE_u8;
+      case YUTAKI_WATERPUMP : HACONFIG; CAT_MEASUREMENT; HADEVICE_BINSENSOR; KEY1_PUB_CONFIG_CHECK_ENTITY("Water_Pump"); VALUE_u8;
+      case YUTAKI_THERMO    : HACONFIG; CAT_MEASUREMENT; HADEVICE_BINSENSOR; KEY1_PUB_CONFIG_CHECK_ENTITY("Thermo_On");  VALUE_u8;
+      case YUTAKI_COMPR     : HACONFIG; CAT_MEASUREMENT; HADEVICE_BINSENSOR; KEY1_PUB_CONFIG_CHECK_ENTITY("Compressor"); VALUE_u8;
+      default  : return 0;
     }
-    case 0x10: UNKNOWN_BYTE;
     default: return 0;
   }
   case 0x23: switch (packetType) {
@@ -377,7 +380,7 @@ switch (packetSrc) {
       case  6  : HACONFIG; CAT_TEMP;        HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Ta");                           VALUE_s8; // Ambient_Temperature
       case  8  : HACONFIG; CAT_TEMP;        HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Te");                           VALUE_s8; // Evaporator_Gas_Temperature
       case 10  : HACONFIG; CAT_TEMP;        HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Td");                           VALUE_s8; // Discharge_Gas_Temperature
-      case 12  : HACONFIG; CAT_MEASUREMENT; HAPRESSURE;KEY1_PUB_CONFIG_CHECK_ENTITY("Pd");                           VALUE_u8div10; // Discharge Pressure in MPa (div by 10)
+      case 12  : HACONFIG; CAT_MEASUREMENT; HAPRESSURE;KEY1_PUB_CONFIG_CHECK_ENTITY("Pd");                           VALUE_u8; // Discharge Pressure in bar (= 0.1 MPa)
       case 15  : HACONFIG; CAT_MEASUREMENT; HACURRENT; KEY1_PUB_CONFIG_CHECK_ENTITY("Curr");                         VALUE_u8; // Compressor_Current
       case 16  : HACONFIG; CAT_MEASUREMENT; HAPERCENT; KEY1_PUB_CONFIG_CHECK_ENTITY("Evo");                          VALUE_u8; // Output_Expansion_Valve_Open
       default  : UNKNOWN_BYTE;
@@ -391,7 +394,8 @@ switch (packetSrc) {
   case 0x49: switch (packetType) {
     case 0x09: UNKNOWN_BYTE;
     case 0x23: switch (payloadIndex) {
-      case  8  : HACONFIG; CAT_SETTING;     HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Tset");                         VALUE_u8; // Temperature_Target
+      case  8  : payload[8] &= 0x7F; // bit 7: change requested
+                 HACONFIG; CAT_SETTING;     HATEMP0;   KEY1_PUB_CONFIG_CHECK_ENTITY("Tset");                         VALUE_u8; // Temperature_Target (fixed setting)
       default  : UNKNOWN_BYTE;
     }
     case 0x30: switch (payloadIndex) {
@@ -399,6 +403,8 @@ switch (packetSrc) {
       case  8 : HACONFIG; CAT_TEMP;        HATEMP0;    KEY1_PUB_CONFIG_CHECK_ENTITY("Two");                          VALUE_s8; // Water_Outlet_Temperature
       case 11 : HACONFIG; CAT_TEMP;        HATEMP0;    KEY1_PUB_CONFIG_CHECK_ENTITY("TwoHP");                        VALUE_s8; // Water_Outlet_Heat_Pump_Temperature
       case 16 : HACONFIG; CAT_TEMP;        HATEMP0;    KEY1_PUB_CONFIG_CHECK_ENTITY("TaAv");                         VALUE_s8; // Ambient_Average_Temperature
+      case 18 : HACONFIG; CAT_MEASUREMENT; HAFLOW_M3H; KEY1_PUB_CONFIG_CHECK_ENTITY("Flow");                         VALUE_u8div10; // Water flow in m3/h (div by 10)
+      case 19 : HACONFIG; CAT_TEMP;        HATEMP0;    KEY1_PUB_CONFIG_CHECK_ENTITY("Tset_Effective");               VALUE_u8; // Water setpoint in use, after weather compensation (OTC)
       case 20 : HACONFIG; CAT_MEASUREMENT; HAPERCENT;  KEY1_PUB_CONFIG_CHECK_ENTITY("Evi");                          VALUE_u8; // Indoor_Expansion_Valve_Open
       case 30 : HACONFIG; CAT_MEASUREMENT; HAPERCENT;  KEY1_PUB_CONFIG_CHECK_ENTITY("HPWP");                         VALUE_u8; // Heat_Pump_Water_Pump_Speed
       default : UNKNOWN_BYTE;

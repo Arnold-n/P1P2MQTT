@@ -1,0 +1,99 @@
+# Home Assistant dashboard view for a Hitachi Yutaki S heat pump, using only entities from P1P2MQTT-bridge.
+# Only built-in cards are used. The view type is "sections".
+#
+# Usage: open a dashboard, Edit > add a view > Edit in YAML, and paste this file.
+# The entity names assume that the bridge device is named "HC" (default). If HA added a prefix, for example the name of
+# the area (sensor.outside_hc_two), rename the entities or adapt the names below.
+title: Hitachi HP (EN)
+path: hitachi-hp-en
+type: sections
+max_columns: 3
+badges:
+  - {type: entity, entity: binary_sensor.hc_compressor, name: Compressor, show_name: true, color: deep-orange}
+  - {type: entity, entity: binary_sensor.hc_water_pump, name: Water pump, show_name: true, color: blue}
+  - {type: entity, entity: binary_sensor.hc_thermo_on, name: Thermo-on, show_name: true, color: amber}
+  - {type: entity, entity: binary_sensor.hc_defrost, name: Defrost, show_name: true, color: cyan}
+sections:
+  - type: grid
+    cards:
+      - {type: heading, heading: Status, icon: mdi:heat-pump}
+      - type: markdown
+        grid_options: {columns: 12}
+        content: |-
+          {% if is_state('binary_sensor.hc_defrost', 'on') %}## ❄️ Defrosting
+          {% elif is_state('binary_sensor.hc_compressor', 'on') %}## 🔥 Compressor running
+          {% elif is_state('binary_sensor.hc_water_pump', 'on') %}## 💧 Water circulating, compressor off
+          {% else %}## 💤 Off
+          {% endif %}
+          {% set dt = states('sensor.hc_two')|float(0) - states('sensor.hc_twi')|float(0) %}{% set flow = states('sensor.hc_flow')|float(0) %}{% set run = is_state('binary_sensor.hc_compressor', 'on') and is_state('binary_sensor.hc_defrost', 'off') %}
+          | Heat output | Water flow | ΔT water |
+          |:-:|:-:|:-:|
+          | **{{ '≈ %.1f kW' % (flow * 1.163 * dt) if run and dt >= 3 else '–' }}** | **{{ '%.1f m³/h' % flow }}** | **{{ '%.0f °C' % dt }}** |
+
+          <sub>Heat output = flow × ΔT × 1.163. Temperatures have a resolution of 1 °C, so this is an estimate, shown from ΔT = 3 °C.</sub>
+      - type: gauge
+        entity: sensor.hc_two
+        name: Water outlet
+        min: 15
+        max: 60
+        needle: true
+        grid_options: {columns: 6}
+        segments:
+          - {from: 15, color: "#1C7ED6"}
+          - {from: 28, color: "#2B8A3E"}
+          - {from: 45, color: "#F08C00"}
+          - {from: 55, color: "#E03131"}
+      - type: gauge
+        entity: sensor.hc_freq
+        name: Compressor
+        min: 0
+        max: 100
+        needle: true
+        grid_options: {columns: 6}
+        segments:
+          - {from: 0, color: "#2B8A3E"}
+          - {from: 50, color: "#F08C00"}
+          - {from: 80, color: "#E03131"}
+      - {type: tile, entity: sensor.hc_ta, name: Outdoor (Ta), color: green, icon: "mdi:thermometer", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_taav, name: Outdoor avg (TaAv), color: green, icon: "mdi:thermometer-lines", grid_options: {columns: 6}}
+  - type: grid
+    cards:
+      - {type: heading, heading: Water circuit, icon: mdi:water-thermometer}
+      - {type: tile, entity: sensor.hc_two, name: Outlet (Two), color: deep-orange, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_twi, name: Inlet (Twi), color: blue, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_twohp, name: HP outlet (TwoHP), color: deep-orange, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_tset_effective, name: Setpoint in use, color: grey, icon: "mdi:thermostat", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_tset, name: Fixed setpoint, color: grey, icon: "mdi:thermostat", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_flow, name: Water flow, color: light-blue, icon: "mdi:waves-arrow-right", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_hpwp, name: Pump speed, color: light-blue, icon: "mdi:pump", grid_options: {columns: 6}}
+      - {type: tile, entity: binary_sensor.hc_water_pump, name: Water pump, color: blue, icon: "mdi:pump", grid_options: {columns: 6}}
+  - type: grid
+    cards:
+      - {type: heading, heading: Refrigerant circuit, icon: mdi:snowflake-thermometer}
+      - {type: tile, entity: sensor.hc_tgas, name: Gas (Tgas), color: pink, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_tliq, name: Liquid (Tliq), color: teal, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_td, name: Discharge (Td), color: red, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_te, name: Evaporator (Te), color: cyan, grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_pd, name: Pressure (Pd), color: purple, icon: "mdi:gauge", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_curr, name: Current (Curr), color: amber, icon: "mdi:current-ac", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_evi, name: Indoor valve (Evi), color: indigo, icon: "mdi:valve", grid_options: {columns: 6}}
+      - {type: tile, entity: sensor.hc_evo, name: Outdoor valve (Evo), color: indigo, icon: "mdi:valve", grid_options: {columns: 6}}
+  - type: grid
+    column_span: 3
+    cards:
+      - {type: heading, heading: Last 24 hours, icon: mdi:chart-line}
+      - type: history-graph
+        title: Water and outdoor temperature
+        hours_to_show: 24
+        grid_options: {columns: 18}
+        entities:
+          - {entity: sensor.hc_two, name: Outlet}
+          - {entity: sensor.hc_twi, name: Inlet}
+          - {entity: sensor.hc_tset_effective, name: Setpoint in use}
+          - {entity: sensor.hc_ta, name: Outdoor}
+      - type: history-graph
+        title: Compressor frequency
+        hours_to_show: 24
+        grid_options: {columns: 18}
+        entities:
+          - {entity: sensor.hc_freq, name: Compressor}

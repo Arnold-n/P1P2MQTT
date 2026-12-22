@@ -1382,6 +1382,9 @@ static uint32_t throttleStepTime = 0;
 byte controlId = 0;
 #endif /* E_SERIES */
 
+#if defined H_SERIES && HITACHI_MODEL != 3
+#include "P1P2_ParameterConversion/P1P2_Hitachi_Yutaki_S.h"
+#endif /* H_SERIES */
 #include "P1P2_ParameterConversion.h"
 
 void reportOnlineRestartData(void) {
@@ -3702,9 +3705,24 @@ void setup() {
   printWelcome(false);
 }
 
+#if defined H_SERIES && HITACHI_MODEL != 3
+// handle registers and flags collected by yutakiUpdate() as virtual packet 19 00 F0
+void process_yutaki() {
+  for (byte i = 0; i < YUTAKI_VSIZE; i++) {
+    if (!yutakiSeen[i]) continue;
+    if (!--throttle) throttle = THROTTLE_VALUE;
+    if (throttle >= throttleValue) bytes2keyvalue(0x19, 0x00, YUTAKI_VTYPE, i, yutakiVal);
+  }
+}
+#endif /* H_SERIES */
+
 void process_for_mqtt(byte* rb, int n) {
   if (!mqttConnected) Mqtt_disconnectSkippedPackets++;
   if (mqttConnected || MQTT_DISCONNECT_CONTINUE) {
+#if defined H_SERIES && HITACHI_MODEL != 3
+    if (yutakiUpdate(rb, n)) process_yutaki();
+    if ((rb[0] == 0x19) && (rb[2] != 0x09)) return; // register list, has no fixed payload positions
+#endif /* H_SERIES */
 #ifdef EF_SERIES
     if (n == 3) bytes2keyvalue(rb[0], rb[1], rb[2], EMPTY_PAYLOAD, rb + 3);
 #endif /* EF_SERIES */
