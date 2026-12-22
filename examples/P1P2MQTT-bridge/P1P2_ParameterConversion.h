@@ -765,7 +765,7 @@ byte bcnt = 0;
 
 mqttSaveStruct M;
 #define RTC_VERSION 9
-#define M_VERSION 8
+#define M_VERSION 9
 
 // local
 byte maxOutputFilter = 0;
@@ -1452,7 +1452,7 @@ byte calculatePti(const byte packetSrc, const byte packetDst, const byte packetT
     // new in v0.9.45
     case 0x1909 : pti = 0x21; break;
     case 0x190A : pti = 0x22; break;
-    case 0x1910 : pti = 0x23; break;
+    case 0x19F0 : pti = 0x23; break; // virtual packet, see P1P2_Hitachi_Yutaki_S.h
     case 0x230A : pti = 0x24; break;
     case 0x231C : pti = 0x25; break;
     case 0x2909 : pti = 0x26; break;

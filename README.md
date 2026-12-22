@@ -112,6 +112,8 @@ Other Rotex models like the Rotex HPSU Compact series use a CANbus connected con
 
 Data decoding for a few Hitachi models is available. On one Hitachi system it is possible to monitor of air inlet/outlet, outdoor temperature, gas pipe temperature, compressor temperature and frequency, valve settings, and more.
 
+For the Hitachi Yutaki S split air-to-water heat pump (tested with outdoor unit RAS-4WHNPE) water, refrigerant, compressor, flow, setpoint and defrost data is decoded, see the [protocol description](doc/LogicalFormat/Hitachi-protocol-Yutaki-S.md) and the [example Home Assistant dashboard](doc/dashboards/Hitachi-Yutaki-S.yaml).
+
 Please note that the Hitachi H-link2 is also known as H-link, but confusingly, H-link is also used for a different serial protocol.
 
 Early experiments are currently done on Hitachi systems with the code in this branch to reverse-engineer the protocol. Code to read data from a Hitachi Yutaki S80 Combi heat pump is available [here](https://github.com/hankerspace/HLinkSniffer).

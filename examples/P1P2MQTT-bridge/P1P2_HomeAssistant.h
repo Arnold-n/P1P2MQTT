@@ -134,7 +134,8 @@ typedef enum {
   ENTITY_COST,
   ENTITY_COP,
   ENTITY_VOLTAGE,
-  ENTITY_ECOMODE
+  ENTITY_ECOMODE,
+  ENTITY_FLOW_M3H
 } haentity;
 
 const char* haIconString[] = {
@@ -156,7 +157,8 @@ const char* haIconString[] = {
   "mdi:currency-eur",
   "mdi:poll",
   "mdi:current-dc", // used for interface voltage
-  "mdi:leaf"
+  "mdi:leaf",
+  "mdi:water-boiler"
 };
 
 const char* haUomString[] = {
@@ -174,15 +176,12 @@ const char* haUomString[] = {
   "A",
   "Hz",
   "%",
-#ifdef H_SERIES
-  "MPa",
-#else
-  "bar",
-#endif
+  "bar", // HA does not accept MPa for device_class pressure
   "€/kWh",
   " ",  // graph for unit-less COP
   "V",
-  ""
+  "",
+  "m³/h"
 };
 
 typedef enum {
@@ -211,7 +210,8 @@ const         byte haStateClass[] = {
   HASTATECLASS_TOTAL,
   HASTATECLASS_MEASUREMENT,
   HASTATECLASS_MEASUREMENT,
-  HASTATECLASS_NONE
+  HASTATECLASS_NONE,
+  HASTATECLASS_MEASUREMENT
 };
 
 const char* haStateClassString[] = {
@@ -241,7 +241,8 @@ const char* haDeviceClassString[] = {
   "",          // Euro/kWh cost
   "",
   "voltage",
-  "enum"
+  "enum",
+  ""           // flow in m3/h
 // other options:
 //  "monetary",
 //  "problem",
@@ -320,6 +321,7 @@ uint16_t extraAvailabilityStringLength = 0;
 #define HATEMP2        { haEntity = ENTITY_TEMPERATURE;   PRECISION(2); }
 #define HAPOWER        { haEntity = ENTITY_POWER;         PRECISION(0); }
 #define HAFLOW         { haEntity = ENTITY_FLOW;          PRECISION(1); }
+#define HAFLOW_M3H     { haEntity = ENTITY_FLOW_M3H;      PRECISION(1); }
 #define HAKWH          { haEntity = ENTITY_KWH;           PRECISION(0); }
 #define HAHOURS        { haEntity = ENTITY_HOURS;         PRECISION(0); }
 #define HAMINUTES      { haEntity = ENTITY_MINUTES;       PRECISION(0); }
