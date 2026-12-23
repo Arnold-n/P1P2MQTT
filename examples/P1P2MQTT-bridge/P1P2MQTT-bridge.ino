@@ -3730,7 +3730,7 @@ void process_for_mqtt(byte* rb, int n) {
 #ifdef E_SERIES
                                       || ((rb[0] == 0x00) && ((rb[2] == 0x31) || (rb[2] == 0x12)))               // time packets should be handled in right order
                                       || ((rb[0] == 0x40) && (rb[2] == 0xB8) && ((rb[3] & 0xFE) == 0x00))        // 0000B800/0000B801 should not be throttled
-                                      || ((rb[0] == 0x40) && (rb[2] == 0x0F)                            )        // 40000F  should not be throttled
+                                      || ((rb[0] == 0x40) && ((rb[2] == 0x0F) || (rb[2] == 0x20))       )        // 40000F / 400020 should not be throttled
                                       || ((rb[0] == 0x40) && (rb[2] >= 0x60) && (rb[2] <= 0x8F)         )        // 400060-40008F should not be throttled
 #endif /* E_SERIES */
                                                                                                  ) {
