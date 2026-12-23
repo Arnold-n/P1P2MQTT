@@ -2139,7 +2139,10 @@ uint8_t value_f8_8_BE(byte packetSrc, byte packetType, byte payloadIndex, byte* 
   return publishEntityByte(packetSrc, packetType, payloadIndex, payload, mqtt_value, 2);
 }
 
-float FN_f8s8_LE(uint8_t *b)            { return ((float)(int8_t) b[-1]) + ((float) b[0]) /  10;}
+float FN_f8s8_LE(uint8_t *b) {
+  float v = (float)(b[-1] & 0x7F) + (((b[0] & 0x0F) <= 9) ? ((float)(b[0] & 0x0F) * 0.1f) : 0.0f);
+  return (b[0] & 0x40) ? -v : v;
+}
 
 uint8_t value_f8s8_LE(byte packetSrc, byte packetType, byte payloadIndex, byte* payload, char* mqtt_value) {
   snprintf(mqtt_value, MQTT_VALUE_LEN, "%1.1f", FN_f8s8_LE(&payload[payloadIndex]));
@@ -2278,7 +2281,7 @@ uint8_t param_value_u32div100_BE(byte paramSrc, byte paramPacketType, uint16_t p
     printfTopicS("Only u32_BE supported, not %i bit", 8*paramValLength);
     return 0;
   }
-  uint16_t v = u_payloadValue_BE(payload + payloadIndex, paramValLength);
+  uint32_t v = u_payloadValue_BE(payload + payloadIndex, paramValLength);
   snprintf(mqtt_value, MQTT_VALUE_LEN, "%1.2f", v * 0.01);
   return publishEntityParam(paramSrc, paramPacketType, paramNr, payloadIndex, payload, mqtt_value, paramValLength);
 }
@@ -2289,7 +2292,9 @@ uint8_t param_value_s16div10_BE(byte paramSrc, byte paramPacketType, uint16_t pa
     printfTopicS("Only s16div10_BE supported, not %i bit", 8*paramValLength);
     return 0;
   }
-  int16_t v = (uint16_t) u_payloadValue_BE(payload + payloadIndex, paramValLength);
+  uint16_t raw = u_payloadValue_BE(payload + payloadIndex, paramValLength);
+  if (raw == 0x8000 || raw == 0x7FFF) return 0;
+  int16_t v = (int16_t) raw;
   snprintf(mqtt_value, MQTT_VALUE_LEN, "%1.1f", v * 0.1);
   return publishEntityParam(paramSrc, paramPacketType, paramNr, payloadIndex, payload, mqtt_value, paramValLength);
 }
@@ -3022,7 +3027,7 @@ uint8_t handleParam(byte paramSrc, byte paramPacketType, byte payloadIndex, byte
         case 0x004F : // fallthrough
         case 0x0088 : // fallthrough
         case 0x008D : // fallthrough
-        case 0x0090 : // fallthrough // changes on/off when? <= copy of 400012 byte 10 bit 2
+        case 0x0090 : UNKNOWN_PARAM8;
 
         case 0x0093 : SUBDEVICE("_SG");                            HACONFIG; HADEVICE_SENSOR;                               PARAM_KEY("SG_35_0093-General_Power_Limit_Active_Q");                              PARAM_VALUE_u8; // SG related
         case 0x0094 : SUBDEVICE("_SG");                            HACONFIG; HADEVICE_SENSOR;                               PARAM_KEY("SG_35_0094-General_Power_Limit_kW");                                    PARAM_VALUE_u8div2; // SG related
@@ -3104,7 +3109,7 @@ uint8_t handleParam(byte paramSrc, byte paramPacketType, byte payloadIndex, byte
                   switch (paramNr) {
         case 0x0000 :                            CAT_SETTING;                                                               PARAM_KEY("Room_Heating_Setpoint");                                        PARAM_VALUE_u16div10_BE;
         case 0x0001 :                            CAT_SETTING;                                                               PARAM_KEY("Room_Cooling_Setpoint");                                        PARAM_VALUE_u16div10_BE;
-        case 0x0002 :                            CAT_TEMP;                                                                  PARAM_KEY("Temperature_Room_Wall_2");                                      PARAM_VALUE_u16div10_BE; // Temproom1 (reported by main controller)
+        case 0x0002 :                            CAT_TEMP;                                                                  PARAM_KEY("Temperature_Room_Wall_2");                                      PARAM_VALUE_s16div10_BE; // Temproom1 (reported by main controller)
 
         case 0x0003 : SUBDEVICE("_DHW");         CAT_SETTING;                                                               PARAM_KEY("Setpoint_DHW_1");                                               PARAM_VALUE_u16div10_BE; // = 0x13-0x40-0
         case 0x0004 : SUBDEVICE("_DHW");         CAT_SETTING;                                                               PARAM_KEY("Setpoint_DHW_2");                                               PARAM_VALUE_u16div10_BE;
@@ -3122,10 +3127,10 @@ uint8_t handleParam(byte paramSrc, byte paramPacketType, byte payloadIndex, byte
         case 0x0010 : SUBDEVICE("_Unknown");     CAT_SETTING;        HACONFIG; HATEMP1;                                     PARAM_KEY("Setpoint_Room_Q");                                              PARAM_VALUE_u16div10_BE; // 30.0 (~ LWT Main ? Abs ?)
         case 0x0011 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_Outside_Unit");                                     PARAM_VALUE_s16div10_BE; // Tempout1  in 0.5 C // ~ 0x11-0x40-5
         case 0x0012 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_Outside");                                          PARAM_VALUE_s16div10_BE; // Tempout2 in 0.1 C, from outside unit of from external outside sensor
-        case 0x0013 :                            CAT_TEMP;                                 HYST_U16_BE(1);                  PARAM_KEY("Temperature_Room_3");                                           PARAM_VALUE_u16div10_BE; // Temproom2 (copied by Daikin system with minor delay)
-        case 0x0014 :                            CAT_TEMP;                                 HYST_U16_BE(1);                  PARAM_KEY("Temperature_RWT");                                              PARAM_VALUE_u16div10_BE; // TempRWT rounded down/different calculus (/255?)?
-        case 0x0015 :                            CAT_TEMP;                                 HYST_U16_BE(1);                  PARAM_KEY("Temperature_MWT");                                              PARAM_VALUE_u16div10_BE; // TempMWT
-        case 0x0016 :                            CAT_TEMP;                                 HYST_U16_BE(1);                  PARAM_KEY("Temperature_LWT");                                              PARAM_VALUE_u16div10_BE; // TempLWT rounded DOWN (or different calculus than /256; perhaps /255?)
+        case 0x0013 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_Room_3");                                           PARAM_VALUE_s16div10_BE; // Temproom2 (copied by Daikin system with minor delay)
+        case 0x0014 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_RWT");                                              PARAM_VALUE_s16div10_BE; // TempRWT rounded down/different calculus (/255?)?
+        case 0x0015 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_MWT");                                              PARAM_VALUE_s16div10_BE; // TempMWT
+        case 0x0016 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_LWT");                                              PARAM_VALUE_s16div10_BE; // TempLWT rounded DOWN (or different calculus than /256; perhaps /255?)
         case 0x0017 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_Refrigerant_1");                                    PARAM_VALUE_s16div10_BE; // TempRefr1
         case 0x0018 :                            CAT_TEMP;                                 HYST_S16_BE(1);                  PARAM_KEY("Temperature_Refrigerant_2");                                    PARAM_VALUE_s16div10_BE; // TempRefr2
         case 0x0027 : SUBDEVICE("_DHW");         CAT_SETTING;                              HYST_U16_BE(1);                  PARAM_KEY("Setpoint_DHW_3");                                               PARAM_VALUE_u16div10_BE; // = 0x13-0x40-0 ??  // 0x13-0x40-[1-7] unknown;  = 0x0028-0x0029 ?
@@ -4024,7 +4029,7 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
           default   : UNKNOWN_BIT;
         }
 
-        case   11 : SUBDEVICE("_SG");                                HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("SG_General_Power_Limit_2");                                     VALUE_s8; // reports 0x7F 0x11 0x12 0x13
+        case   11 : SUBDEVICE("_SG");                                HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("SG_General_Power_Limit_2");                  VALUE_S_L(payloadByte & 0x7F, 1); // bits 0-6 (bit 7 = RT_antifrost_prevention)
         case   12 : switch (bitNr) {
           case    8 : bcnt = 20; BITBASIS;
           case    0 : SUBDEVICE("_Unknown");                         HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Climate_On_Q"); // heatpump_enabled??? (preferential related ?)
@@ -4110,9 +4115,9 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
       case 0x00 :
                   switch (payloadIndex) {
         case    0 : return 0;
-        case    1 : SUBDEVICE("_LWT");                               HACONFIG; HATEMP1;                 QOS_CLIMATE;        KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Heating");                               VALUE_f8_8_LE; // or f8s8? // in Abs mode
+        case    1 : SUBDEVICE("_LWT");                               HACONFIG; HATEMP1;                 QOS_CLIMATE;        KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Heating");                               VALUE_f8s8_LE; // in Abs mode
         case    2 : return 0;
-        case    3 : SUBDEVICE("_LWT");                               HACONFIG; HATEMP1;                 QOS_CLIMATE;        KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Cooling");                               VALUE_f8_8_LE; // or f8s8? // in Abs mode
+        case    3 : SUBDEVICE("_LWT");                               HACONFIG; HATEMP1;                 QOS_CLIMATE;        KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Cooling");                               VALUE_f8s8_LE; // in Abs mode
         case    4 : return 0;
         case    5 : HACONFIG;
                     HATEMP1;
@@ -4122,7 +4127,7 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                     } else {
                       KEY2_DEL_CONFIG_CHECK_ENTITY("Abs_Heating_Add");
                     }
-                    VALUE_f8_8_LE; // or f8s8? // in Abs mode
+                    VALUE_f8s8_LE; // in Abs mode
         case    6 : return 0;
         case    7 : HACONFIG;
                     HATEMP1;
@@ -4132,7 +4137,7 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                     } else {
                       KEY2_DEL_CONFIG_CHECK_ENTITY("Abs_Cooling_Add");
                     }
-                    VALUE_f8_8_LE; // or f8s8? // in Abs mode
+                    VALUE_f8s8_LE; // in Abs mode
         case    8 : SUBDEVICE("_LWT");                               HACONFIG; HATEMP1;                 QOS_CLIMATE;        KEY1_PUB_CONFIG_CHECK_ENTITY("Deviation_Heating");                         VALUE_s4abs1c;
         case    9 : SUBDEVICE("_LWT");                               HACONFIG; HATEMP1;                 QOS_CLIMATE;        KEY1_PUB_CONFIG_CHECK_ENTITY("Deviation_Cooling");                         VALUE_s4abs1c; // guess
         case   10 :
@@ -4164,13 +4169,13 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
       }
       case 0x40 : switch (payloadIndex) { // no need to output any of these, duplicates from above
         case    0 : return 0;
-        case    1 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Heating_1");                             VALUE_f8_8_LE;
+        case    1 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Heating_1");                             VALUE_f8s8_LE;
         case    2 : return 0;
-        case    3 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Cooling_1");                             VALUE_f8_8_LE;
+        case    3 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Cooling_1");                             VALUE_f8s8_LE;
         case    4 : return 0;
-        case    5 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Heating_Add_1");                         VALUE_f8_8_LE;
+        case    5 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Heating_Add_1");                         VALUE_f8s8_LE;
         case    6 : return 0;
-        case    7 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Cooling_Add_1");                         VALUE_f8_8_LE;
+        case    7 :                                                            HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("Abs_Cooling_Add_1");                         VALUE_f8s8_LE;
         case    8 :                                                            HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("Deviation_Heating_Main_1");                  VALUE_s4abs1c;
         case    9 :                                                            HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("Deviation_Cooling_Main_1");                  VALUE_s4abs1c;
         case   10 :                                                            HATEMP0;                                     KEY1_PUB_CONFIG_CHECK_ENTITY("Deviation_Heating_Add_1");                   VALUE_s4abs1c;
