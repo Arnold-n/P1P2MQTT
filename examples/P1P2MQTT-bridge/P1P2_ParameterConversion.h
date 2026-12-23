@@ -2381,24 +2381,27 @@ uint8_t common_field_setting(byte packetSrc, byte packetType, byte payloadIndex,
  * dummy: 00000001 OR FFFFFFFF
 */
 
-  // byte 2
+  // byte 2: sign-magnitude offset (bit 7 = sign, bits 6..0 = magnitude)
   int8_t fieldSettingMin          = (payload[payloadIndex - 1] & 0x80) ? -(int8_t) (payload[payloadIndex - 1] & 0x7F) : (int8_t) payload[payloadIndex - 1];
-  // byte 3 step as FP
-  byte fieldSettingStepExponentSign = (payload[payloadIndex] & 0x80) >> 7;  // bit 7
-  byte fieldSettingStepMantissa = (payload[payloadIndex] & 0x78) >> 3; // bits 6 - 3
-  byte fieldSettingStepExponent = (payload[payloadIndex] & 0x02) >> 1; // bit 1
-  // byte3 unknown
-  byte fieldSettingUnknownBitsStep = payload[payloadIndex] & 0x05; // bit2,0;
-  // byte 0 unknown
-  byte fieldSettingUnknownBitsVal  = payload[payloadIndex - 3] & 0xC0; // bits 7,6   (src='0': 0x00,0x80,0xC0; src='2': 0x00, 0xC0)
-  // Catch Daikin's (new/strange?) use of 10E1 instead of 1E0 for stepsize 1
-  if (fieldSettingStepExponent && !fieldSettingStepExponentSign && (fieldSettingStepMantissa == 10)) {
-    fieldSettingStepExponent = 0;
-    fieldSettingStepMantissa = 1;
+  // byte 3: sfp7 step size: bit 7 = exp sign (1=neg), bits 6..3 = mantissa, bits 2..1 = 2-bit exp (0..3), bit 0 = flag
+  byte fieldSettingStepExponentSign = (payload[payloadIndex] & 0x80) >> 7;
+  byte fieldSettingStepMantissa     = (payload[payloadIndex] & 0x78) >> 3;
+  byte fieldSettingStepExponent     = (payload[payloadIndex] & 0x06) >> 1;
+  byte fieldSettingUnknownBitsStep  = payload[payloadIndex] & 0x01;
+  byte fieldSettingUnknownBitsVal   = payload[payloadIndex - 3] & 0xC0; // bits 7,6 (writable, readable)
+  static const float fieldSettingPosScale[4] = { 1.0f, 10.0f, 100.0f, 1000.0f };
+  static const float fieldSettingNegScale[4] = { 1.0f, 0.1f,  0.01f,  0.001f  };
+  float fieldSettingStep = fieldSettingStepMantissa * (fieldSettingStepExponentSign ? fieldSettingNegScale[fieldSettingStepExponent] : fieldSettingPosScale[fieldSettingStepExponent]);
+  byte fieldSettingDecimals = (fieldSettingStepExponentSign && fieldSettingStepExponent) ? fieldSettingStepExponent : 0;
+  if (fieldSettingDecimals && (fieldSettingStepMantissa == 10)) fieldSettingDecimals--;
+  // [2-04] (paramNr 0x22) overrides step 1 (0x08) to 5
+  if ((paramNr == 0x22) && ((payload[payloadIndex] & 0x7E) == 0x08)) {
+    fieldSettingStep = 5.0f;
+    fieldSettingDecimals = 0;
   }
-  uint16_t fieldSettingMax     = fieldSettingMin + payload[payloadIndex - 2] * (fieldSettingStepMantissa * (fieldSettingStepExponent ? (fieldSettingStepExponentSign ? 0.100001 : 10) : 1)); // <0.1 >10 not yet observed / unsure how to implement
-  float fieldSettingVal        = fieldSettingMin + (payload[payloadIndex - 3] & 0x3F)  * (fieldSettingStepMantissa * (fieldSettingStepExponent ? (fieldSettingStepExponentSign ? 0.1 : 10) : 1)); // <0.1 >10 not yet observed / unsure how to implement
-  int16_t fieldSettingValdiv10 = fieldSettingMin * 10 + (payload[payloadIndex - 3] & 0x3F)  * (fieldSettingStepMantissa * (fieldSettingStepExponent ? (fieldSettingStepExponentSign ? 1 : 100) : 10)); // <0.1 >10 not yet observed / unsure how to implement
+  float fieldSettingMax        = fieldSettingMin + (payload[payloadIndex - 2] & 0x3F) * fieldSettingStep;
+  float fieldSettingVal        = fieldSettingMin + (payload[payloadIndex - 3] & 0x3F) * fieldSettingStep;
+  int16_t fieldSettingValdiv10 = (int16_t) ((fieldSettingVal >= 0.0f) ? (fieldSettingVal * 10.0f + 0.5f) : (fieldSettingVal * 10.0f - 0.5f));
   byte paramSrc = packetSrc;
   byte paramPacketType = packetType; // for dual-function FIELDKEY
   byte packetDst = 0; // dummy for FIELDKEY
@@ -2707,16 +2710,13 @@ uint8_t common_field_setting(byte packetSrc, byte packetType, byte payloadIndex,
   if (FSB == 1) return 0;
 
   topicWrite;
-  // Catch Daikin's (new?) use of 10E-1 instead of 1E0 for stepsize
-  if (fieldSettingStepExponentSign && (fieldSettingStepMantissa == 10)) {
-    fieldSettingStepExponentSign = 0;
-    fieldSettingStepMantissa = 1;
-  }
-  if (fieldSettingStepExponentSign) {
-    snprintf(mqtt_value, MQTT_VALUE_LEN, "{\"val\":%1.1f, \"min\":%i, \"max\":%i, \"stepsize\":0.%i, \"bits\":\"%i%i\", \"bitsstep\":\"0x%02X\"}", fieldSettingVal, fieldSettingMin, fieldSettingMax, fieldSettingStepMantissa, fieldSettingUnknownBitsVal >> 7, (fieldSettingUnknownBitsVal >> 6) & 0x01, fieldSettingUnknownBitsStep);
-  } else {
-    snprintf(mqtt_value, MQTT_VALUE_LEN, "{\"val\":%1.0f, \"min\":%i, \"max\":%i, \"stepsize\":%i, \"bits\":\"%i%i\", \"bitsstep\":\"0x%02X\"}", fieldSettingVal, fieldSettingMin, fieldSettingMax, fieldSettingStepMantissa * (fieldSettingStepExponent ? 10 : 1), fieldSettingUnknownBitsVal >> 7, (fieldSettingUnknownBitsVal >> 6) & 0x01, fieldSettingUnknownBitsStep);
-  }
+  snprintf(mqtt_value, MQTT_VALUE_LEN,
+    "{\"val\":%.*f, \"min\":%i, \"max\":%.*f, \"stepsize\":%.*f, \"bits\":\"%i%i\", \"bitsstep\":\"0x%02X\"}",
+    fieldSettingDecimals, fieldSettingVal,
+    fieldSettingMin,
+    fieldSettingDecimals, fieldSettingMax,
+    fieldSettingDecimals, fieldSettingStep,
+    fieldSettingUnknownBitsVal >> 7, (fieldSettingUnknownBitsVal >> 6) & 0x01, fieldSettingUnknownBitsStep);
   return 1;
 }
 
