@@ -3482,6 +3482,7 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
 // payloadIndex count payload bytes starting at 0 (following Budulinek's suggestion)
 
 #ifdef E_SERIES
+  static byte errChanged = 0; // bit0=Error_Code val, bit1=Error_Code HA, bit2=Error_Type HA, bit3=Error_Type val
 #ifdef SAVESCHEDULE
   bool newMem = 0;
   static byte newSched[2];
@@ -3833,9 +3834,70 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                       SUBDEVICE("_Quiet");       CAT_SETTING;                                                               KEYBIT_PUB_CONFIG_PUB_ENTITY("Quiet_Mode_1");                           /* VALUE_IN_KEYBIT */
           default   : UNKNOWN_BIT;
         }
-        case   12 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("ErrorCode1");                                VALUE_u8hex; // coding mechanism unknown. 024D2C = HJ-11 08B908 = 89-2 08B90C = 89-3
-        case   13 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("ErrorCode2");                                VALUE_u8hex;
-        case   14 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("ErrorSubCode");                              VALUE_u8hex; // >>2 for Subcode, and what are 2 lsbits ??
+        case   12 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;
+                    CHECK(1);
+                    if (pubHa) errChanged |= 0x06;
+                    if (pubEntity) errChanged |= 0x09;
+                    KEY("ErrorCode1"); PUB_CONFIG; CHECK_ENTITY; VALUE_u8hex; // bit0=Error, bit1=Warning, bit3=Caution
+        case   13 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;
+                    CHECK(1);
+                    if (pubHa) errChanged |= 0x06;
+                    if (pubEntity) errChanged |= 0x09;
+                    KEY("ErrorCode2"); PUB_CONFIG; CHECK_ENTITY; VALUE_u8hex; // nibbles index "XACEHFJLPUX87" and "0123456789AHCJXF"
+        case   14 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;
+                    CHECK(1);
+                    if (pubHa) errChanged |= 0x06;
+                    if (pubEntity) errChanged |= 0x09;
+                    if (errChanged & 0x02) {
+                      HARESET2;
+                      KEY("Error_Code");
+                      if (!publishHomeAssistantConfig(deviceSubName, haDevice, haEntity, haEntityCategory, haPrecision, haButtonDeviceClass, useSrc)) return 0;
+                      errChanged &= ~0x02;
+                    }
+                    if (errChanged & 0x04) {
+                      HARESET2;
+                      KEY("Error_Type");
+                      if (!publishHomeAssistantConfig(deviceSubName, haDevice, haEntity, haEntityCategory, haPrecision, haButtonDeviceClass, useSrc)) return 0;
+                      errChanged &= ~0x04;
+                    }
+                    if (errChanged & 0x01) {
+                      byte errFlags = payload[12];
+                      byte errC1 = payload[13] >> 4;
+                      byte errC2 = payload[13] & 0x0F;
+                      byte errSub = payload[14] >> 2;
+                      KEY("Error_Code");
+                      if (!(errFlags & 0x0B)) {
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("OK"));
+                      } else if (errC1 >= 1 && errC1 <= 12 && errC1 != 10 && errC2 != 14) {
+                        static const char errTbl1[] PROGMEM = "XACEHFJLPUX87";
+                        static const char errTbl2[] PROGMEM = "0123456789AHCJXF";
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("%c%c-%02u"),
+                                   pgm_read_byte(&errTbl1[errC1]),
+                                   pgm_read_byte(&errTbl2[errC2]),
+                                   errSub);
+                      } else {
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("%02X-%02u"), payload[13], errSub);
+                      }
+                      if (!clientPublish(mqtt_value, haQos)) return 0;
+                      errChanged &= ~0x01;
+                    }
+                    if (errChanged & 0x08) {
+                      byte errFlags = payload[12];
+                      KEY("Error_Type");
+                      if (errFlags & 0x01) {
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("Error"));
+                      } else if (errFlags & 0x02) {
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("Warning"));
+                      } else if (errFlags & 0x08) {
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("Caution"));
+                      } else {
+                        snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("OK"));
+                      }
+                      if (!clientPublish(mqtt_value, haQos)) return 0;
+                      errChanged &= ~0x08;
+                    }
+                    HARESET2;
+                    KEY("ErrorSubCode"); PUB_CONFIG; CHECK_ENTITY; VALUE_u8hex; // >>2 = error subcode
 /*
         case   15 :                                                                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("Reboot_Related_Q10-40-15");                  VALUE_u8hex;
 */
