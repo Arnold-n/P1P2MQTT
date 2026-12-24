@@ -494,7 +494,7 @@ const PROGMEM uint32_t bytestart[PCKTP_ARR_SZ]     =
  1302,1319, /* sizePayloadByteVal=1325 */ };
 #define sizePayloadByteVal 1325
 #define sizePayloadByteSeen 166 // ceil(1325/8)
-#define sizePayloadBitsSeen 38
+#define sizePayloadBitsSeen 43
 
 #ifdef SAVESCHEDULE
 #define SCHEDULE_MEM_START 0x0250
@@ -3836,14 +3836,20 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         case   12 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("ErrorCode1");                                VALUE_u8hex; // coding mechanism unknown. 024D2C = HJ-11 08B908 = 89-2 08B90C = 89-3
         case   13 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("ErrorCode2");                                VALUE_u8hex;
         case   14 : SUBDEVICE("_Mode");          CAT_MEASUREMENT;    HACONFIG;                                              KEY1_PUB_CONFIG_CHECK_ENTITY("ErrorSubCode");                              VALUE_u8hex; // >>2 for Subcode, and what are 2 lsbits ??
-/*
-        case   15 :                                                                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("Reboot_Related_Q10-40-15");                  VALUE_u8hex;
-*/
+        case   15 : switch (bitNr) {
+          case    8 : bcnt = 38; BITBASIS;
+          case    5 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Outdoor_Emergency");
+          case    6 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Indoor_Emergency");
+          case    7 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Centralised_Control");
+          default   : UNKNOWN_BIT;
+        }
         case   17 : switch (bitNr) {
           case    8 : bcnt = 14; BITBASIS;
-          case    6 : SUBDEVICE("_Unknown");                         HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("BUH1_Q");
+          case    0 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Hot_Start_Active");
           case    1 : M.R.defrostActive = payloadByte & 0x02;
                       SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Defrost_Active");
+          case    6 : SUBDEVICE("_Unknown");                         HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("BUH1_Q");
+          case    7 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Bivalent_Active");
           default   : UNKNOWN_BIT;
         }
         case   18 : switch (bitNr) {
@@ -3856,11 +3862,15 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
           case    0 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Compressor");
           case    1 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("BUH");
           case    3 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Circulation_Pump");
+          case    4 : if (!(M.R.useDHW & 0x02)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_BSH_Active");
           case    5 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("BUH_2");
+          case    6 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Auto_Restart_Status");
           default   : UNKNOWN_BIT;
         }
         case   19 : switch (bitNr) {
           case  8 : bcnt = 16; BITBASIS;
+          case  0 : SUBDEVICE("_Mode");                              HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Floor_Drying_Screed_Active");
           case  1 : SUBDEVICE("_Mode");                              HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Gasboiler_Active"); // not gasboiler/BUH? //  : KEYBIT_PUB_CONFIG_PUB_ENTITY("DHWactive1"); // = BUH1?
           case  2 : if (!(M.R.useDHW & 0x02)) return 0;
                     SUBDEVICE("_DHW");                                                                                      KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Mode");                         // KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Mode_Q");
@@ -3924,10 +3934,26 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                     SUBDEVICE("_Sensors");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Room"); { float roomTemp = FN_f8_8_LE(payloadPointer) + EE.RToffset * 0.01; VALUE_F_L(roomTemp, 2); }
         case   14 : return 0;                         // Outside air temperature
         case   15 : SUBDEVICE("_Sensors");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Outside");                       VALUE_f8_8_LE; // outside air temperature based on outside unit or based or on R6T external sensor
-        case   16 : return 0;                         // Unused ?
-        case   17 : SUBDEVICE("_Unknown");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Unused_11_16");                  VALUE_f8_8_LE;
-        case   18 : return 0;                         // Outside air temperature
-        case   19 : SUBDEVICE("_Unknown");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Unused_11_18");                  VALUE_f8_8_LE;
+        case   16 : return 0;
+        case   17 : CAT_SETTING;
+                    switch (bitNr) {
+          case    8 : bcnt = 39; BITBASIS;
+          case    0 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Air_Purge_Bypass_Mode");
+          case    4 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Air_Purge_Finish");
+          default   : UNKNOWN_BIT;
+        }
+        case   18 : CAT_SETTING;
+                    switch (bitNr) {
+          case    8 : bcnt = 40; BITBASIS;
+          case    3 : if (!(M.R.useDHW & 0x02)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Legionella_Active");
+          case    4 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("During_Maintenance");
+          case    5 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Error_Reset_Signal");
+          case    6 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Air_Purge_Operation_Mode");
+          case    7 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Air_Purge_Pump_Speed");
+          default   : UNKNOWN_BIT;
+        }
+        case   19 : return 0;
         default   : UNKNOWN_BYTE;
       }
       default   : UNKNOWN_BYTE;
@@ -3995,7 +4021,15 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                     }
                     return 0;
         case   12 :                                                                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("Reboot_Trigger");                            VALUE_u8hex; // Reboot trigger?
-        case   13 : bcnt = 18; BITBASIS_UNKNOWN;
+        case   13 : switch (bitNr) {
+          case    8 : bcnt = 18; BITBASIS;
+          case    2 : if (!(M.R.useDHW & 0x02)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_BSH_Allowed");
+          case    4 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("LWT_Add_Request");
+          case    6 : if (!(M.R.useDHW & 0x02)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Circulation_Pump");
+          default   : UNKNOWN_BIT;
+        }
         case   14 : switch (bitNr) {
           case    8 : bcnt = 25;
                       BITBASIS;
@@ -4008,19 +4042,44 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                                                  CAT_SETTING; // PacketSrc 40 PacketType12 system settings and operation
                   switch (payloadIndex) {
         case    1 :                                                                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("Reboot_Related_Q12-40-1");                   VALUE_u8hex; // 0x00 0x40
+        case    2 : switch (bitNr) {
+          case    8 : bcnt = 41; BITBASIS;
+          case    5 : if (!(M.R.useDHW & 0x01)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Space_Heating_Tank_Support");
+          case    6 : // fallthrough
+          case    7 : if (!(M.R.useDHW & 0x01)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBITS_PUB_CONFIG_PUB_ENTITY(6, 7, "DHW_Tank_State");
+          default   : UNKNOWN_BIT;
+        }
+        case    3 : switch (bitNr) {
+          case    8 : bcnt = 42; BITBASIS;
+          case    7 : if (!(M.R.useDHW & 0x01)) return 0;
+                      SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Tank_Boiler_Active");
+          default   : UNKNOWN_BIT;
+        }
         case    9 : switch (bitNr) {
           case    8 : bcnt = 28;
                       BITBASIS;
-          case    2 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Heating"); // 0x35-5D:0x01
-          case    1 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Cooling"); // 0x35-5E:0x01
           case    0 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Heating_Add"); // 0x35-5F:0x01
+          case    1 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Cooling"); // 0x35-5E:0x01
+          case    2 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Heating"); // 0x35-5D:0x01
+          case    3 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_ExtBUH2");
+          case    4 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_ExtBUH1");
+          case    5 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_Solar_Pump");
+          case    6 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_2WV");
+          case    7 : SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_3WV");
           default   : UNKNOWN_BIT;
         }
         case   10 : switch (bitNr) {
           case    8 : bcnt = 19; BITBASIS;
-          case    7 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Cooling_Add"); // 0x35-60:0x01
+          case    0 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Water_Freeze_Up_Prevention");
+          case    1 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Quick_Heatup");
+          case    2 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Suspend_Operation");
+          case    3 : SUBDEVICE("_SG");                              HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Power_Limit_Active");
           case    4 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Preferential_Mode");
-//        case    0 : copied to param 0x35 nr 90
+          case    5 : SUBDEVICE("_SG");                              HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Smart_Grid_Contact_2");
+          case    6 : SUBDEVICE("_SG");                              HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Smart_Grid_Contact_1");
+          case    7 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("External_Thermostat_Cooling_Add"); // 0x35-60:0x01
           default   : UNKNOWN_BIT;
         }
 
@@ -4029,6 +4088,7 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
           case    8 : bcnt = 20; BITBASIS;
           case    0 : SUBDEVICE("_Unknown");                         HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Climate_On_Q"); // heatpump_enabled??? (preferential related ?)
           case    2 : SUBDEVICE("_Unknown");                         HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Climate_Related_Q");
+          case    5 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Space_CH_Add_Running");
           case    6 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Compressor_Climate"); // heating, perhaps also cooling
           case    7 : if (!(M.R.useDHW & 0x02)) return 0;
                       SUBDEVICE("_DHW");                             HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Demand");
@@ -4037,6 +4097,8 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         case   13 :                                                                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("Reboot_Related_Q12-40-13");                  VALUE_u8hex; // 0x00 0x04, or 0x0C during boot?
         case   14 : switch (bitNr) {
           case    8 : bcnt = 26; BITBASIS;
+          case    3 : SUBDEVICE("_SG");                              HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Demand_Control_Active");
+          case    4 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_Brine_Pump");
           case    6 : SUBDEVICE("_Mode"); /*                         HACONFIG; */                                           KEYBIT_PUB_CONFIG_PUB_ENTITY("Defrost_Response");  // only acknowledges Defrost_Request, no need to show in HA
           default   : UNKNOWN_BIT;
         }
@@ -4083,13 +4145,23 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         case    0 : return 0;
         case    1 : if (!(M.R.useDHW & 0x02)) return 0;
                     SUBDEVICE("_DHW");                               HACONFIG; HATEMP1;                                     KEY2_PUB_CONFIG_CHECK_ENTITY("DHW_Setpoint");                              VALUE_f8s8_LE;
+        case    2 :                                                                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("Indoor_Generation");                         VALUE_u8;
         case    3 : switch (bitNr) {
           case    8 : bcnt = 22; BITBASIS;
+          case    1 : SUBDEVICE("_Sensors");                         HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Flow_Switch");
+          case    2 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_Pump_Add");
+          case    3 : SUBDEVICE("_Mode");                            HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("Status_Pump_Main");
           case    6 : SUBDEVICE("_Mode");                                                                                   KEYBIT_PUB_CONFIG_PUB_ENTITY("Climate_WD_Response");
           case    7 : SUBDEVICE("_Mode");                                                                                   KEYBIT_PUB_CONFIG_PUB_ENTITY("Climate_Program");
           default   : UNKNOWN_BIT;
         }
+        case    4 : if (payloadByte & 0x80) return 0;
+                    SUBDEVICE("_Sensors");       CAT_MEASUREMENT;    HACONFIG; HACURRENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("House_Current_L1");                          VALUE_F_L((payloadByte & 0x7F) * 0.5f, 1);
+        case    5 : if (payloadByte & 0x80) return 0;
+                    SUBDEVICE("_Sensors");       CAT_MEASUREMENT;    HACONFIG; HACURRENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("House_Current_L2");                          VALUE_F_L((payloadByte & 0x7F) * 0.5f, 1);
         case    6 : SUBDEVICE("_Sensors");       CAT_MEASUREMENT;    HACONFIG; HAPRESSURE;                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Water_Pressure");                            VALUE_u8div10;
+        case    7 : if (payloadByte & 0x80) return 0;
+                    SUBDEVICE("_Sensors");       CAT_MEASUREMENT;    HACONFIG; HACURRENT;                                   KEY1_PUB_CONFIG_CHECK_ENTITY("House_Current_L3");                          VALUE_F_L((payloadByte & 0x7F) * 0.5f, 1);
         case    8 : return 0;
         case    9 : SUBDEVICE("_Sensors"); M.R.Flow = FN_u16div10_LE(payloadPointer);
                                                  CAT_MEASUREMENT;    HACONFIG; HAFLOW;     HYST_U16_LE(1)                   KEY2_PUB_CONFIG_CHECK_ENTITY("Flow");                                      VALUE_u16div10_LE;
@@ -4098,8 +4170,9 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         case   12 : return 0;
         case   13 : if (!payloadByte && !payload[payloadIndex - 1]) return 0;
                                                                                                                             KEY2_PUB_CONFIG_CHECK_ENTITY("SW_Version_Outside_Unit");                   VALUE_u16hex_LE;
-        // case  14 : // some version E types
-        // case  15 : // some version E types
+        case   14 : return 0;
+        case   15 : if ((payloadByte & 0x01) || (!payloadByte && !payload[payloadIndex - 1])) return 0;
+                    SUBDEVICE("_Sensors");       CAT_TEMP;           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_LWT_Main");                      VALUE_f8_8_LE;
         default :   UNKNOWN_BYTE;
       }
       default   : UNKNOWN_BYTE;
@@ -4238,7 +4311,9 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         case    8 : SUBDEVICE("_15"); HANDLE_PARAM(2); // s16div10_LE ?
 
         // case  12 : // status / temp ? reports 0x10 0x11
-        // case  16 : // status? reports 0x34 0x42 0x52
+        case   15 : return 0;
+        case   16 : if (!(M.R.useDHW & 0x01)) return 0;
+                    SUBDEVICE("_DHW");                               HACONFIG; HATEMP1;    HYST_F8_8_LE(20)                 KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_DHW_Tank_Upper");                VALUE_f8_8_LE;
         case   17 : return 0;
         case   18 : SUBDEVICE("_Sensors");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(25)                 KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_R10T_After_Heat_Exchanger");     VALUE_f8_8_LE;
 
