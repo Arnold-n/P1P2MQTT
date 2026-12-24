@@ -463,7 +463,7 @@ const PROGMEM uint32_t  seenstart[PARAM_ARR_SZ]      = { 0x0000, 0x0203, 0x02B4,
 #endif /* FULLHISTORY */
 
 #define PCKTP_START  0x0B
-#define PCKTP_END    0x15 // 0x0B-0x15 / 0x31 0x20 0x21 0x60-0x9F mapped to 0x16-.. ; 0x31/0x32 4x separately for 0xF0 0xF1 0xF2 0xFF
+#define PCKTP_END    0x16 // 0x0B-0x16 / 0x31 0x20 0x21 0x60-0x9F mapped to 0x17-.. ; 0x31/0x32 4x separately for 0xF0 0xF1 0xF2 0xFF
 #define PCKTP_ARR_BLOCK (PCKTP_END - PCKTP_START + 3 + 18 + 2 + 1 + 4 /* for 60-8F: + 48 */)
 #define PCKTP_ARR_SZ    ((2 * PCKTP_ARR_BLOCK) + 2)
 
@@ -474,27 +474,27 @@ const PROGMEM uint32_t  seenstart[PARAM_ARR_SZ]      = { 0x0000, 0x0203, 0x02B4,
 
 const PROGMEM uint32_t ptiCheck[PCKTP_ARR_SZ] =
 {
-0x0B,0x0C,0x0D,0x0E,0x0F,0x10,0x11,0x12,0x13,0x14,0x15,0x30,0x31,0x31,0x31,0x31,0x32,0x32,0x32,0x32,0x20,0x21,   /* 60,  61,  62,  63,  64,  65,  66,  67,  68,  69,  6A,  6B,  6C,  6D,  6E,  6F,  70,  71,  72,  73,  74,  75,  76,  77,  78,  79,  7A,  7B,  7C,  7D,  7E,  7F,  80,  81,  82,  83,  84,  85,  86,  87,  88,  89,  8A,  8B,  8C,  8D,  8E,  8F, */0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9A,0x9B,0x9C,0x9D,0x9E,0x9F,
-0x0B,0x0C,0x0D,0x0E,0x0F,0x10,0x11,0x12,0x13,0x14,0x15,0x30,0x31,0x31,0x31,0x31,0x32,0x32,0x32,0x32,0x20,0x21,   /* 60,  61,  62,  63,  64,  65,  66,  67,  68,  69,  6A,  6B,  6C,  6D,  6E,  6F,  70,  71,  72,  73,  74,  75,  76,  77,  78,  79,  7A,  7B,  7C,  7D,  7E,  7F,  80,  81,  82,  83,  84,  85,  86,  87,  88,  89,  8A,  8B,  8C,  8D,  8E,  8F, */0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9A,0x9B,0x9C,0x9D,0x9E,0x9F,
+0x0B,0x0C,0x0D,0x0E,0x0F,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x30,0x31,0x31,0x31,0x31,0x32,0x32,0x32,0x32,0x20,0x21,   /* 60..8F */0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9A,0x9B,0x9C,0x9D,0x9E,0x9F,
+0x0B,0x0C,0x0D,0x0E,0x0F,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x30,0x31,0x31,0x31,0x31,0x32,0x32,0x32,0x32,0x20,0x21,   /* 60..8F */0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9A,0x9B,0x9C,0x9D,0x9E,0x9F,
 0x10,0x18
  };
 const PROGMEM uint32_t nr_bytes[PCKTP_ARR_SZ]     =
 {
 //0000xx
-  0,    0,   0,  20,  20,  20,  20,  20,  20,  20,  20,  14,  12,   0,   0,   0,  16,  16,  16,  16,  20,  20,   /* 20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20, */  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,
+  0,    0,   0,  20,  20,  20,  20,  20,  20,  20,  20,  20,  14,  12,   0,   0,   0,  16,  16,  16,  16,  20,  20,   /* 60..8F */  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,
 //4000xx
- 20,   20,  20,  20,  20,  20,  20,  20,  20,  20,  20,   0,  12,  12,  12,  12,  16,  16,  16,  16,  20,  20,   /* 20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20, */  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,
+ 20,   20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,   0,  12,  12,  12,  12,  16,  16,  16,  16,  20,  20,   /* 60..8F */  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,  20,
 //800010, 800018
   17, 6,
  };
 
 const PROGMEM uint32_t bytestart[PCKTP_ARR_SZ]     =
-{  0,   0,   0,   0,  20,  40,  60,  80, 100, 120, 140, 160, 174, 186, 186, 186, 186, 202, 218, 234, 250, 270,                                                                                                                                                                                                                                                         290, 310, 330, 350, 370, 390, 410, 430, 450, 470, 490, 510, 530, 550, 570, 590,
- 610, 630, 650, 670, 690, 710, 730, 750, 770, 790, 810, 830, 830, 842, 854, 866, 878, 894, 910, 926, 942, 962,                                                                                                                                                                                                                                                         982,1002,1022,1042,1062,1082,1102,1122,1142,1162,1182,1202,1222,1242,1262,1282,
- 1302,1319, /* sizePayloadByteVal=1325 */ };
-#define sizePayloadByteVal 1325
-#define sizePayloadByteSeen 166 // ceil(1325/8)
-#define sizePayloadBitsSeen 38
+{  0,   0,   0,   0,  20,  40,  60,  80, 100, 120, 140, 160, 180, 194, 206, 206, 206, 206, 222, 238, 254, 270, 290, 310, 330, 350, 370, 390, 410, 430, 450, 470, 490, 510, 530, 550, 570, 590, 610,
+ 630, 650, 670, 690, 710, 730, 750, 770, 790, 810, 830, 850, 870, 870, 882, 894, 906, 918, 934, 950, 966, 982,1002,1022,1042,1062,1082,1102,1122,1142,1162,1182,1202,1222,1242,1262,1282,1302,1322,
+1342,1359, /* sizePayloadByteVal=1365 */ };
+#define sizePayloadByteVal 1365
+#define sizePayloadByteSeen 171 // ceil(1365/8)
+#define sizePayloadBitsSeen 40
 
 #ifdef SAVESCHEDULE
 #define SCHEDULE_MEM_START 0x0250
@@ -1280,7 +1280,7 @@ byte calculatePti(const byte packetSrc, const byte packetDst, const byte packetT
   byte pti;
 #ifdef E_SERIES
   switch (packetType) {
-    case PCKTP_START ... 0x15 : pti = packetType - PCKTP_START;
+    case PCKTP_START ... PCKTP_END : pti = packetType - PCKTP_START;
                 break;
     case 0x30 : pti = (PCKTP_END - PCKTP_START) + 1;
                 break;
@@ -4246,7 +4246,89 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
       }
       default :               UNKNOWN_BYTE;
     }
-    case 0x16 : return 0; // reintroduce 0x16 decoding
+    case 0x16 : switch (packetSrc) {
+      case 0x00 : CAT_SETTING;
+                  switch (payloadIndex) {
+        case    0 : switch (bitNr) {
+          case    8 : bcnt = 38; BITBASIS;
+          case    0 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_Boiler_Only_Forced");
+          case    1 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_Cooling_Forced_Off");
+          case    2 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_Heating_Forced_Off");
+          case    3 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_BUH_Heating_Forced_Off");
+          case    4 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_DHW_Forced_Off");
+          case    5 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_BUH_DHW_Forced_Off");
+          case    6 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_BSH_DHW_Forced_Off");
+          case    7 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_DR_Flag");
+          default   : UNKNOWN_BIT;
+        }
+        case    1 : switch (bitNr) {
+          case    8 : bcnt = 39; BITBASIS;
+          case    1 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_Cooling_Request_On");
+          case    2 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_Heating_Request_On");
+          case    3 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_Only_Forced");
+          case    4 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_BUH_Heating_Request_On");
+          case    5 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_HP_DHW_Request_On");
+          case    6 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_BUH_DHW_Request_On");
+          case    7 : SUBDEVICE("_SG");                                                                                     KEYBIT_PUB_CONFIG_PUB_ENTITY("SG_BSH_DHW_Request_On");
+          default   : UNKNOWN_BIT;
+        }
+        case    2 : SUBDEVICE("_SG");            HACONFIG; HACURRENT; PRECISION(0);                                         KEY1_PUB_CONFIG_CHECK_ENTITY("SG_Limit_Setting_A");                        VALUE_S_L(payloadByte & 0x7F, 1);
+        case    3 : SUBDEVICE("_SG");            HACONFIG; HAKW;      PRECISION(1);                                         KEY1_PUB_CONFIG_CHECK_ENTITY("SG_Limit_Setting_kW");                       VALUE_F_L(payloadByte * 0.5f, 1);
+        default   : return 0;
+      }
+      case 0x40 : CAT_MEASUREMENT;
+                  switch (payloadIndex) {
+        case    0 : SUBDEVICE("_SG");            HACONFIG; HACURRENT;                                                       KEY1_PUB_CONFIG_CHECK_ENTITY("HP_Elec_Input_A");                           VALUE_F_L((payloadByte & 0x7F) * 0.5f, 1);
+        case    1 : SUBDEVICE("_SG");            HACONFIG; HAKW;                                                            KEY1_PUB_CONFIG_CHECK_ENTITY("HP_Elec_Input_kW");                          VALUE_F_L((payloadByte & 0x7F) * 0.25f, 1);
+        case    2 : SUBDEVICE("_SG");            HACONFIG; HACURRENT;                                                       KEY1_PUB_CONFIG_CHECK_ENTITY("BUH_Elec_Input_A");                          VALUE_F_L((payloadByte & 0x7F) * 0.5f, 1);
+        case    3 : SUBDEVICE("_SG");            HACONFIG; HAKW;                                                            KEY1_PUB_CONFIG_CHECK_ENTITY("BUH_Elec_Input_kW");                         VALUE_F_L((payloadByte & 0x7F) * 0.25f, 1);
+        case    4 : SUBDEVICE("_SG");            HACONFIG; HACURRENT;                                                       KEY1_PUB_CONFIG_CHECK_ENTITY("BSH_Elec_Input_A");                          VALUE_F_L((payloadByte & 0x7F) * 0.5f, 1);
+        case    5 : SUBDEVICE("_SG");            HACONFIG; HAKW;                                                            KEY1_PUB_CONFIG_CHECK_ENTITY("BSH_Elec_Input_kW");                         VALUE_F_L((payloadByte & 0x7F) * 0.25f, 1);
+        case    6 : SUBDEVICE("_SG");            HACONFIG;
+                    CHECK(1);
+                    if (pubHa) {
+                      HARESET2;
+                      HADEVICE_BINSENSOR;
+                      KEY("Space_CH_Normal");
+                      if (!publishHomeAssistantConfig(deviceSubName, haDevice, haEntity, haEntityCategory, haPrecision, haButtonDeviceClass, useSrc)) return 0;
+                    }
+                    if (pubEntity) {
+                      KEY("Space_CH_Normal");
+                      snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("%u"), (payloadByte & 0x80) ? 1 : 0);
+                      if (!clientPublish(mqtt_value, haQos)) return 0;
+                    }
+                    HARESET2;
+                    HADEVICE_SENSOR;
+                    HAKW;
+                    KEY("Heating_Load_kW"); PUB_CONFIG; CHECK_ENTITY; VALUE_F_L((payloadByte & 0x7F) * 0.25f, 1);
+        case    7 : if (!(M.R.useDHW & 0x02)) return 0;
+                    SUBDEVICE("_DHW");           HACONFIG;
+                    CHECK(1);
+                    if (pubHa) {
+                      HARESET2;
+                      HADEVICE_BINSENSOR;
+                      KEY("DHW_Normal");
+                      if (!publishHomeAssistantConfig(deviceSubName, haDevice, haEntity, haEntityCategory, haPrecision, haButtonDeviceClass, useSrc)) return 0;
+                    }
+                    if (pubEntity) {
+                      KEY("DHW_Normal");
+                      snprintf_P(mqtt_value, MQTT_VALUE_LEN, PSTR("%u"), (payloadByte & 0x80) ? 1 : 0);
+                      if (!clientPublish(mqtt_value, haQos)) return 0;
+                    }
+                    HARESET2;
+                    HADEVICE_SENSOR;
+                    HAKW;
+                    KEY("DHW_Load_kW"); PUB_CONFIG; CHECK_ENTITY; VALUE_F_L((payloadByte & 0x7F) * 0.25f, 1);
+        case    8 : SUBDEVICE("_Meters");                                                                                   KEY1_PUB_CONFIG_CHECK_ENTITY("House_Pulse_Counter");                       VALUE_u8;
+        case    9 : SUBDEVICE("_Sensors");                                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("HPSU_TTV_Pos");                              VALUE_u8;
+        case   10 : SUBDEVICE("_Sensors");                                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("HPSU_BPV_Pos");                              VALUE_u8;
+        case   16 : return 0;
+        case   17 : if ((payloadByte & 0x01) || (!payloadByte && !payload[payloadIndex - 1])) return 0;
+                    SUBDEVICE("_Sensors");       CAT_TEMP; HACONFIG; HATEMP1; HYST_F8_8_LE(20);                             KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_BUH_Top_Thermistor");            VALUE_f8_8_LE;
+        default   : return 0;
+      }
+      default   : return 0;
+    }
     case 0x20 ... 0x21 : switch (packetSrc) {                   //  0x20 0x21 sensor-related?
       case 0x00 : UNKNOWN_BYTE; // return 0;
       case 0x40 : switch (payloadIndex) {

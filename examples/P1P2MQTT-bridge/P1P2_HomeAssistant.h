@@ -134,7 +134,8 @@ typedef enum {
   ENTITY_COST,
   ENTITY_COP,
   ENTITY_VOLTAGE,
-  ENTITY_ECOMODE
+  ENTITY_ECOMODE,
+  ENTITY_KW
 } haentity;
 
 const char* haIconString[] = {
@@ -156,7 +157,8 @@ const char* haIconString[] = {
   "mdi:currency-eur",
   "mdi:poll",
   "mdi:current-dc", // used for interface voltage
-  "mdi:leaf"
+  "mdi:leaf",
+  "mdi:transmission-tower"
 };
 
 const char* haUomString[] = {
@@ -182,7 +184,8 @@ const char* haUomString[] = {
   "€/kWh",
   " ",  // graph for unit-less COP
   "V",
-  ""
+  "",
+  "kW"
 };
 
 typedef enum {
@@ -211,7 +214,8 @@ const         byte haStateClass[] = {
   HASTATECLASS_TOTAL,
   HASTATECLASS_MEASUREMENT,
   HASTATECLASS_MEASUREMENT,
-  HASTATECLASS_NONE
+  HASTATECLASS_NONE,
+  HASTATECLASS_MEASUREMENT
 };
 
 const char* haStateClassString[] = {
@@ -241,7 +245,8 @@ const char* haDeviceClassString[] = {
   "",          // Euro/kWh cost
   "",
   "voltage",
-  "enum"
+  "enum",
+  "power"
 // other options:
 //  "monetary",
 //  "problem",
@@ -335,6 +340,7 @@ uint16_t extraAvailabilityStringLength = 0;
 #define HACOP          { haEntity = ENTITY_COP;           PRECISION(3); }
 #define HAVOLTAGE      { haEntity = ENTITY_VOLTAGE;       PRECISION(1); }
 #define HAECOMODE      { haEntity = ENTITY_ECOMODE;                     }
+#define HAKW           { haEntity = ENTITY_KW;            PRECISION(2); }
 
 #define PRECISION(x)   { haPrecision = (x); }
 
