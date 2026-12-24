@@ -494,7 +494,7 @@ const PROGMEM uint32_t bytestart[PCKTP_ARR_SZ]     =
  1302,1319, /* sizePayloadByteVal=1325 */ };
 #define sizePayloadByteVal 1325
 #define sizePayloadByteSeen 166 // ceil(1325/8)
-#define sizePayloadBitsSeen 38
+#define sizePayloadBitsSeen 39
 
 #ifdef SAVESCHEDULE
 #define SCHEDULE_MEM_START 0x0250
@@ -4247,16 +4247,40 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
       default :               UNKNOWN_BYTE;
     }
     case 0x16 : return 0; // reintroduce 0x16 decoding
-    case 0x20 ... 0x21 : switch (packetSrc) {                   //  0x20 0x21 sensor-related?
-      case 0x00 : UNKNOWN_BYTE; // return 0;
-      case 0x40 : switch (payloadIndex) {
-        case  0 : // 0x00 0x01
-        case  2 : // 0x01 0x02 (related to Pref / cooling / ??)
-        case 14 : // 0x00 or 0x3C after restart
-        case 16 : // 0x00 or 0x4B after restart, copied to param 0x35 0x009A
-        default : UNKNOWN_BYTE;
+    case 0x20 : switch (packetSrc) {
+      case 0x00 : UNKNOWN_BYTE;
+      case 0x40 : CAT_SETTING;
+                  switch (payloadIndex) {
+        case    2 : SUBDEVICE("_LWT");           HACONFIG; HATEMP0;                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("LWT_Limit_Heating_Max");                     VALUE_S_L((payloadByte & 0x80) ? -(int)(payloadByte & 0x7F) : (int)(payloadByte & 0x7F), 1);
+        case    3 : SUBDEVICE("_LWT");           HACONFIG; HATEMP0;                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("LWT_Limit_Heating_Min");                     VALUE_S_L((payloadByte & 0x80) ? -(int)(payloadByte & 0x7F) : (int)(payloadByte & 0x7F), 1);
+        case    4 : SUBDEVICE("_LWT");           HACONFIG; HATEMP0;                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("LWT_Limit_Cooling_Max");                     VALUE_S_L((payloadByte & 0x80) ? -(int)(payloadByte & 0x7F) : (int)(payloadByte & 0x7F), 1);
+        case    5 : SUBDEVICE("_LWT");           HACONFIG; HATEMP0;                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("LWT_Limit_Cooling_Min");                     VALUE_S_L((payloadByte & 0x80) ? -(int)(payloadByte & 0x7F) : (int)(payloadByte & 0x7F), 1);
+        case    6 : SUBDEVICE("_Room");          HACONFIG; HATEMP0;                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("RT_Limit_Max");                              VALUE_S_L((payloadByte & 0x80) ? -(int)(payloadByte & 0x7F) : (int)(payloadByte & 0x7F), 1);
+        case    7 : SUBDEVICE("_Room");          HACONFIG; HATEMP0;                                                         KEY1_PUB_CONFIG_CHECK_ENTITY("RT_Limit_Min");                              VALUE_S_L((payloadByte & 0x80) ? -(int)(payloadByte & 0x7F) : (int)(payloadByte & 0x7F), 1);
+        case    8 : SUBDEVICE("_SG");            HACONFIG; HAPOWER;                                                        KEY1_PUB_CONFIG_CHECK_ENTITY("Power_Limit_Min");                           VALUE_S_L((int)payloadByte * 100, 1);
+        case   11 :                              HACONFIG;                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Hydro_Model_Code_1");                        VALUE_u8;
+        case   12 :                              HACONFIG;                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Hydro_Model_Code_2");                        VALUE_u8;
+        case   13 :                              HACONFIG;                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Hydro_Capacity_Code");                       VALUE_u8;
+        case   14 :                              HACONFIG;                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Outdoor_Model_Code_1");                      VALUE_u8;
+        case   15 :                              HACONFIG;                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Outdoor_Model_Code_2");                      VALUE_u8;
+        case   16 :                              HACONFIG;                                                                  KEY1_PUB_CONFIG_CHECK_ENTITY("Outdoor_Capacity_Code");                     VALUE_u8;
+        case   17 : switch (bitNr) {
+          case    8 : bcnt = 38; BITBASIS;
+          case    3 :                            HACONFIG;                                                                  KEYBIT_PUB_CONFIG_PUB_ENTITY("Extended_OPC1x");
+          case    4 :                            HACONFIG;                                                                  KEYBIT_PUB_CONFIG_PUB_ENTITY("RelayComb_Calculation");
+          case    5 :                            HACONFIG;                                                                  KEYBIT_PUB_CONFIG_PUB_ENTITY("Setup_Type");
+          case    6 :                            HACONFIG;                                                                  KEYBIT_PUB_CONFIG_PUB_ENTITY("Cooling_Capable");
+          case    7 :                            HACONFIG;                                                                  KEYBIT_PUB_CONFIG_PUB_ENTITY("Heating_Capable");
+          default   : UNKNOWN_BIT;
+        }
+        default   : UNKNOWN_BYTE;
       }
-      default   : UNKNOWN_BYTE; // 0x20 1-byte payload, currently not stored in history; 0x20 empty poayload
+      default   : UNKNOWN_BYTE;
+    }
+    case 0x21 : switch (packetSrc) {
+      case 0x00 : UNKNOWN_BYTE;
+      case 0x40 : UNKNOWN_BYTE;
+      default   : UNKNOWN_BYTE;
     }
     case 0x60 ... 0x8F : switch (packetSrc) {                   // field setting
       case 0x00 : return 0; // UI or bridge writing new field settings, ignore

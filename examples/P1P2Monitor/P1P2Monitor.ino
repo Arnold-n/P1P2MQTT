@@ -257,6 +257,9 @@ uint8_t wr_pt[WR_MAX] = { 0 };
 #ifdef E_SERIES
 uint16_t wr_nr[WR_MAX] = { 0 };
 uint32_t wr_val[WR_MAX] = { 0 };
+byte pkt20Cache[25];
+byte pkt20Len = 0;
+int32_t pkt20LastSent = -35;
 #endif /* E_SERIES */
 #ifdef F_SERIES
 uint8_t wr_nr[WR_MAX] = { 0 };
@@ -2659,6 +2662,10 @@ For FDYQ-like systems, try using the same commands with packet type 38 replaced 
       insertMessageLength = nread - 1;
       restartDaikinReady = 1;
     }
+    if (!readError && (nread >= 5) && (nread <= 25) && (RB[0] == 0x40) && (RB[1] == 0x00) && (RB[2] == 0x20)) {
+      pkt20Len = (byte)(nread - (CRC_GEN ? 1 : 0));
+      for (byte i = 0; i < pkt20Len; i++) pkt20Cache[i] = RB[i];
+    }
 #endif /* E_SERIES */
 
 #ifdef PSEUDO_PACKETS
@@ -2892,5 +2899,11 @@ For FDYQ-like systems, try using the same commands with packet type 38 replaced 
     }
     writePseudoPacket(WB, 23);
   }
+#ifdef E_SERIES
+  if (pkt20Len && !suppressSerial && ((upt - pkt20LastSent) >= 60)) {
+    pkt20LastSent = upt;
+    writePseudoPacket(pkt20Cache, pkt20Len);
+  }
+#endif /* E_SERIES */
 #endif /* PSEUDO_PACKETS */
 }
