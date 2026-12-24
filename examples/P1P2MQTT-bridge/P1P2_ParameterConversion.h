@@ -2993,10 +2993,16 @@ uint8_t handleParam(byte paramSrc, byte paramPacketType, byte payloadIndex, byte
         case 0x0037 :                                                                                                       PARAM_KEY("IU_Operation_Mode");                                            PARAM_VALUE_u8; // 0x00 0x01 0x04 0x05 ?? status depends on DHW on/off, heating on/off, and tapwater-flow yes/no ? /  0x04=DHW_Demand 0x01=heating_on?
         case 0x003F :                                                                                                       PARAM_KEY("DHW_2");                                                        PARAM_VALUE_u8; // DHW on/off setting (main->aux)
         case 0x0040 :                                                                                                       PARAM_KEY("DHW_3");                                                        PARAM_VALUE_u8; // DHW on/off setting (aux->main)
-        case 0x0041 :                                                                                                       PARAM_KEY("DHW_4");                                                        PARAM_VALUE_u8; // always 0 on tank-less model?
-        case 0x0042 :                                                                                                       PARAM_KEY("DHW_5");                                                        PARAM_VALUE_u8; // always 0 on tank-less model?
-        case 0x0047 :                                                                                                       PARAM_KEY("DHW_Boost_1");                                                  PARAM_VALUE_u8; // always 0 on tank-less model?
-        case 0x0048 :                                                                                                       PARAM_KEY("DHW_Boost_2");                                                  PARAM_VALUE_u8; // always 0 on tank-less model?
+        case 0x0041 :                                                                                                       PARAM_KEY("DHW_4");                                                        PARAM_VALUE_u8; // DHW reheat (main->aux)
+        case 0x0042 :                                                                                                       PARAM_KEY("DHW_5");                                                        PARAM_VALUE_u8; // DHW reheat (aux->main)
+        case 0x0043 : SUBDEVICE("_DHW");                                                                                      PARAM_KEY("DHW_Storage_Comfort_1");                                        PARAM_VALUE_u8; // DHW storage comfort (main->aux)
+        case 0x0044 : SUBDEVICE("_DHW");                                                                                      PARAM_KEY("DHW_Storage_Comfort_2");                                        PARAM_VALUE_u8; // DHW storage comfort (aux->main)
+        case 0x0045 : SUBDEVICE("_DHW");                                                                                      PARAM_KEY("DHW_Storage_Eco_1");                                            PARAM_VALUE_u8; // DHW storage eco (main->aux)
+        case 0x0046 : SUBDEVICE("_DHW");                                                                                      PARAM_KEY("DHW_Storage_Eco_2");                                            PARAM_VALUE_u8; // DHW storage eco (aux->main)
+        case 0x0047 :                                                                                                       PARAM_KEY("DHW_Boost_1");                                                  PARAM_VALUE_u8; // DHW powerful/boost (main->aux)
+        case 0x0048 :                                                                                                       PARAM_KEY("DHW_Boost_2");                                                  PARAM_VALUE_u8; // DHW powerful/boost (aux->main)
+        case 0x0091 : SUBDEVICE("_DHW");                                                                                      PARAM_KEY("DHW_Storage_Mode_1");                                           PARAM_VALUE_u8; // 0=Fixed, 1=WD (main->aux)
+        case 0x0092 : SUBDEVICE("_DHW");                                                                                      PARAM_KEY("DHW_Storage_Mode_2");                                           PARAM_VALUE_u8; // 0=Fixed, 1=WD (aux->main)
         case 0x0050 :                                                                                                       PARAM_KEY("DHW_Demand");                                                   PARAM_VALUE_u8; // DHW demand (DHW flow sensor)
         case 0x0055 :                                                                                                       PARAM_KEY("Climate_WD_Program_2");                                         PARAM_VALUE_u8; // A.3.1.1.1 Abs+dev / WD+dev / Abs+prog / WD+prog
         case 0x0056 :                                                                                                       PARAM_KEY("Climate_WD_Program_3");                                         PARAM_VALUE_u8; // Abs+dev / WD+dev / Abs+prog / WD+prog // bits 0-1 separately? for Climate_Mode_Wd and Climate_Mode_use_deviation
@@ -3725,17 +3731,55 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                       HACONFIG;
                       // CHECK(1) already done by BITBASIS
                       CHECKBIT;
-                      KEY("DHW_Boost"); // was Climate_LWT
+                      KEY("DHW_Boost"); // DHW powerful/boost
                       QOS_SWITCH;
                       if (pubHaBit) {
                         HADEVICE_SWITCH;
-                        HADEVICE_SWITCH_PAYLOADS("E35004800 35004600", "E35004801 35004601");
+                        HADEVICE_SWITCH_PAYLOADS("E35004800", "E35004801");
                         HADEVICE_AVAILABILITY("A\/8\/Control_Function", 1, 0);
                         PUB_CONFIG;
                       }
                       CHECK_ENTITY;
                       VALUE_flag8;
-          case    6 :                                                HACONFIG;                                              KEYBIT_PUB_CONFIG_PUB_ENTITY("DHW_Related_Q");
+          case    4 : SUBDEVICE("_DHW");
+                      HACONFIG;
+                      CHECKBIT;
+                      KEY("DHW_Storage_Eco");
+                      QOS_SWITCH;
+                      if (pubHaBit) {
+                        HADEVICE_SWITCH;
+                        HADEVICE_SWITCH_PAYLOADS("E35004600", "E35004601");
+                        HADEVICE_AVAILABILITY("A\/8\/Control_Function", 1, 0);
+                        PUB_CONFIG;
+                      }
+                      CHECK_ENTITY;
+                      VALUE_flag8;
+          case    5 : SUBDEVICE("_DHW");
+                      HACONFIG;
+                      CHECKBIT;
+                      KEY("DHW_Storage_Comfort");
+                      QOS_SWITCH;
+                      if (pubHaBit) {
+                        HADEVICE_SWITCH;
+                        HADEVICE_SWITCH_PAYLOADS("E35004400", "E35004401");
+                        HADEVICE_AVAILABILITY("A\/8\/Control_Function", 1, 0);
+                        PUB_CONFIG;
+                      }
+                      CHECK_ENTITY;
+                      VALUE_flag8;
+          case    6 : SUBDEVICE("_DHW");
+                      HACONFIG;
+                      CHECKBIT;
+                      KEY("DHW_Reheat"); // was DHW_Related_Q
+                      QOS_SWITCH;
+                      if (pubHaBit) {
+                        HADEVICE_SWITCH;
+                        HADEVICE_SWITCH_PAYLOADS("E35004200", "E35004201");
+                        HADEVICE_AVAILABILITY("A\/8\/Control_Function", 1, 0);
+                        PUB_CONFIG;
+                      }
+                      CHECK_ENTITY;
+                      VALUE_flag8;
           default   : UNKNOWN_BIT;
         }
         case   18 : return 0;
@@ -4060,6 +4104,21 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
                         UNSEEN_BYTE_00_30_5_CLIMATE_LWT_COOLING_ADD;
                       }
                       bcnt = 21; BITBASIS;
+          case    0 : if (!(M.R.useDHW & 0x02)) return 0;
+                      SUBDEVICE("_DHW");
+                      HACONFIG;
+                      CHECKBIT;
+                      KEY("DHW_Storage_Mode");
+                      QOS_SELECT;
+                      if (pubHaBit) {
+                        HADEVICE_SELECT;
+                        HADEVICE_SELECT_OPTIONS("\"Fixed\",\"WD\"", "'0':'Fixed','1':'WD'");
+                        HADEVICE_SELECT_COMMAND_TEMPLATE("{% set modes={'Fixed':0,'WD':1}%}{{'E350092%02X'|format((modes[value]|int) if value in modes.keys() else 0)}}");
+                        HADEVICE_AVAILABILITY("A\/8\/Control_Function", 1, 0);
+                        PUB_CONFIG;
+                      }
+                      CHECK_ENTITY;
+                      VALUE_flag8;
           case    7 : // may call 6 and/or 7 in new method; so need to fall-through here:
           case    6 : HACONFIG;
                       CHECKBITS(6, 7);
