@@ -3705,6 +3705,9 @@ void setup() {
 void process_for_mqtt(byte* rb, int n) {
   if (!mqttConnected) Mqtt_disconnectSkippedPackets++;
   if (mqttConnected || MQTT_DISCONNECT_CONTINUE) {
+#ifdef E_SERIES
+    packetPayloadLength = (n > 3) ? n - 3 : 0;
+#endif /* E_SERIES */
 #ifdef EF_SERIES
     if (n == 3) bytes2keyvalue(rb[0], rb[1], rb[2], EMPTY_PAYLOAD, rb + 3);
 #endif /* EF_SERIES */
