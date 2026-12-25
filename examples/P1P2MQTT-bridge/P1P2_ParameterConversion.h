@@ -772,6 +772,12 @@ byte maxOutputFilter = 0;
 uint16_t extraAvailabilityStringLengthMax = 0;
 #ifdef E_SERIES
 uint32_t espUptime030 = 0;
+// EKHBRD*ADV1 (Altherma HT) uses shorter 0x10/0x11 packets than other E-series models, with temperatures at other positions.
+// Model is recognized per packet by payload length (excluding header and CRC).
+byte packetPayloadLength = 0;
+#define EKHBRD_000010 (packetPayloadLength == 17)
+#define EKHBRD_000011 (packetPayloadLength == 3)
+#define EKHBRD_400011 ((packetPayloadLength == 12) && !payload[0] && !payload[6] && !payload[9]) // EKHVH* has same length, but status bits in payload[0]
 #endif /* E_SERIES */
 
 // global variable to maintain info from check* to pub*
@@ -3711,7 +3717,8 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         case   13 :                              CAT_UNKNOWN;                                                               KEY1_PUB_CONFIG_CHECK_ENTITY("Reboot_Related_Q10-00-13");                  VALUE_u8hex;
 //      case   14 : // returns 0x08 or 0x00 on newer version E systems
         case   15 : return 0;
-        case   16 : SUBDEVICE("_Room");
+        case   16 : if (EKHBRD_000010) return 0; // not a setpoint on EKHBRD*ADV1
+                    SUBDEVICE("_Room");
                     HACONFIG;
                     HATEMP1;
                     QOS_CLIMATE;
@@ -3872,7 +3879,11 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
     }
     case 0x11 :                                  CAT_TEMP; // includes maxOutputFilter = 1;
                 switch (packetSrc) { // temperatures+flow
-      case 0x00 : switch (payloadIndex) {
+      case 0x00 : if (EKHBRD_000011) switch (payloadIndex) {
+        case    2 : SUBDEVICE("_Sensors");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Room_Wall"); {float roomTemp = FN_f8_8_LE(payloadPointer) + EE.RToffset * 0.01; VALUE_F_L(roomTemp, 2);}
+        default   : return 0;
+      }
+                  switch (payloadIndex) {
         case    0 : return 0;
         case    1 :
                     SUBDEVICE("_Sensors");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Room_Wall"); {float roomTemp = FN_f8_8_LE(payloadPointer) + EE.RToffset * 0.01; VALUE_F_L(roomTemp, 2);}
@@ -3881,7 +3892,17 @@ byte bytesbits2keyvalue(byte packetSrc, byte packetDst, byte packetType, byte pa
         // case   9 : // some version E types
         default   : UNKNOWN_BYTE;
       }
-      case 0x40 : switch (payloadIndex) {
+      case 0x40 : if (EKHBRD_400011) switch (payloadIndex) {
+        case    2 : SUBDEVICE("_Sensors"); M.R.LWT = FN_f8_8_LE(payloadPointer) + EE.R2Toffset * 0.01;
+                                                                     HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_R2T_Leaving_Water");             VALUE_F_L(M.R.LWT, 2);
+        case    5 : if (!(M.R.useDHW & 0x01)) return 0;
+                    SUBDEVICE("_DHW");                               HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_R5T_DHW_Tank");                  VALUE_f8_8_LE;
+        case    8 : SUBDEVICE("_Sensors");                           HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_Outside_Unit");                  VALUE_f8_8_LE; // confirmed for temperatures above 0 only
+        case   11 : SUBDEVICE("_Sensors"); M.R.RWT = FN_f8_8_LE(payloadPointer) + EE.R4Toffset * 0.01;
+                                                                     HACONFIG; HATEMP1;    HYST_F8_8_LE(20);                KEY2_PUB_CONFIG_CHECK_ENTITY("Temperature_R4T_Return_Water");              VALUE_F_L(M.R.RWT, 2);
+        default   : return 0;
+      }
+                  switch (payloadIndex) {
         case    0 : return 0;
         case    1 : if (EE.useR1T) return 0;
                     SUBDEVICE("_Sensors");

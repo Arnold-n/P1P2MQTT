@@ -200,6 +200,8 @@ public:
 	static void flushInput();
 	static void flushOutput();
 	static bool writeready();
+	static uint16_t pause_msec();  // ms since last start bit on the bus
+	static bool cancelwrite();     // cancels a write which is scheduled but not started
 	static void write(uint8_t byte);
 	static void setDelay(uint16_t t);
 	static void setDelayTimeout(uint16_t t);

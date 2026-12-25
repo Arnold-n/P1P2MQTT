@@ -282,6 +282,13 @@ static int8_t FxAbsentCnt[4] = { -1, -1, -1, -1};
 #ifdef E_SERIES
 uint8_t counterCycleStealDelay = 0;
 #endif /* E_SERIES */
+#ifdef EKHBRD
+static byte ownWrite = 0;        // 1 if our reply is scheduled but not yet read back
+static byte ekhVerify = 0;       // number of 00F038 requests left to confirm command
+static byte ekhVerifyNr = 0;
+static byte ekhVerifyVal = 0;
+static int32_t ekhLastRequest = -EKHBRD_TIMEOUT; // uptime at which last 00F038 request was received
+#endif /* EKHBRD */
 
 static char RS[RS_SIZE];
 static byte WB[WB_SIZE];
@@ -572,6 +579,11 @@ void stopControlAndCounters(bool stopCycleStealing) {
   }
 #endif /* E_SERIES */
   wr_n = 0;
+#ifdef EKHBRD
+  P1P2MQTT.cancelwrite();
+  ownWrite = 0;
+  ekhVerify = 0;
+#endif /* EKHBRD */
 }
 #endif /* EF_SERIES */
 
@@ -607,7 +619,56 @@ byte compressor = 0;
 byte althermaOn = 0;
 */
 
-#ifdef E_SERIES
+#ifdef EKHBRD
+// Use E38<payload byte><value> to change one field of the 40F038 reply (value in hex):
+// E 38 0 0/1          heating off/on
+// E 38 2 0/1/10/11    DHW off/on, 10 storage (booster), 11 on + storage
+// E 38 3 19..50       leaving water setpoint 25..80C
+// E 38 7 10..20       room setpoint 16..32C
+// E 38 9 0/4          quiet mode off/on
+bool ekhParamValid(uint16_t nr, uint32_t val) {
+  switch (nr) {
+    case 0  : return (val <= 1);
+    case 2  : return !(val & ~0x11UL);
+    case 3  : return ((val >= EKHBRD_LWT_MIN) && (val <= EKHBRD_LWT_MAX));
+    case 7  : return ((val >= EKHBRD_ROOM_MIN) && (val <= EKHBRD_ROOM_MAX));
+    case 9  : return !(val & ~0x04UL);
+    default : return 0;
+  }
+}
+
+// creates 40F038 reply payload, which confirms the current state in the 00F038 request
+void ekhReply38(void) {
+  const byte src[14] = { 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 0, 0, 0, 22 };
+  for (byte i = 0; i < 14; i++) WB[i + 3] = src[i] ? RB[src[i]] : 0x00;
+  WB[5]  &= 0x11; // DHW, without change flags
+  WB[12] &= 0x04; // quiet mode, without change flags
+}
+
+void ekhRefund(byte i) {
+  wr_cnt[i] = 0;
+  if (writeBudget < MAX_WRITE_BUDGET) writeBudget++;
+}
+
+bool writeParam(void) {
+  if ((wr_pt[wr_n] != 0x38) || !ekhParamValid(wr_nr[wr_n], wr_val[wr_n])) {
+    Serial_println(F("* EKHBRD: command or value not allowed"));
+    return 0;
+  }
+  if (P1P2MQTT.uptime_sec() - ekhLastRequest >= EKHBRD_TIMEOUT) {
+    Serial_println(F("* EKHBRD: not connected to main controller, command ignored"));
+    return 0;
+  }
+  if (writeBudget) {
+    if (writeBudget != 255) writeBudget--;
+    wr_cnt[wr_n] = 1;
+    return 1;
+  }
+  Serial_println(F("* No write budget left"));
+  if (writeRefusedBudget < 0xFF) writeRefusedBudget++;
+  return 0;
+}
+#elif defined E_SERIES
 bool writeParam(void) {
   if ((wr_pt[wr_n] < PARAM_TP_START) || (wr_pt[wr_n] > PARAM_TP_END)) {
     Serial_print(F("* wr_pt["));
@@ -1633,6 +1694,11 @@ byte writeBudget_prev = 0;
                                       } else {
                                         CONTROL_ID = 0x00;
                                         wr_n = 0;
+#ifdef EKHBRD
+                                        P1P2MQTT.cancelwrite();
+                                        ownWrite = 0;
+                                        ekhVerify = 0;
+#endif /* EKHBRD */
                                       }
                                       if (temp == 0) EEPROM.update(EEPROM_ADDRESS_CONTROL_ID, CONTROL_ID);
                                     }
@@ -1787,6 +1853,14 @@ byte writeBudget_prev = 0;
     upt_prev_error += TIME_ERRORS_PERMITTED;
   }
 #endif /* EF_SERIES */
+#ifdef EKHBRD
+  if (wr_n && (upt - ekhLastRequest >= EKHBRD_TIMEOUT)) {
+    Serial_println(F("* EKHBRD: connection lost, pending commands dropped"));
+    for (byte i = 0; i < wr_n; i++) if (wr_cnt[i]) ekhRefund(i);
+    wr_n = 0;
+    ekhVerify = 0;
+  }
+#endif /* EKHBRD */
   while (P1P2MQTT.packetavailable()) {
     uint16_t delta;
     errorbuf_t readError = 0;
@@ -1961,6 +2035,13 @@ byte writeBudget_prev = 0;
       }
 #endif /* EF_SERIES */
     }
+#ifdef EKHBRD
+    if (readError && ownWrite) {
+      // our reply may have collided, do not risk disturbing the communication
+      Serial_println(F("* EKHBRD: read error during own reply"));
+      stopControlAndCounters(0);
+    }
+#endif /* EKHBRD */
 
 #ifdef MONITORACK
     // immediate ack when main RC speaks to p1p2 monitor
@@ -2072,7 +2153,28 @@ byte writeBudget_prev = 0;
         }
       }
 #endif /* E_SERIES */
+#ifdef EKHBRD
+      // replies on EKHBRD can be empty, so check these here too
+      if ((nread >= 4) && (RB[0] == 0x40) && ((RB[1] & 0xFE) == 0xF0) && ((RB[2] & 0xF0) == 0x30)) {
+        if (ownWrite && (RB[1] == CONTROL_ID) && (delta + 2 >= EKHBRD_DELAY)) {
+          ownWrite = 0;
+        } else {
+          FxAbsentCnt[RB[1] & 0x03] = 0;
+          if (RB[1] == CONTROL_ID) {
+            Serial_println(F("* Warning: another aux controller detected"));
+            stopControlAndCounters(0);
+          }
+        }
+      } else if (ownWrite) {
+        // another packet came first, our reply is too late
+        P1P2MQTT.cancelwrite();
+        ownWrite = 0;
+        if (writeRefusedBusy < 0xFF) writeRefusedBusy++;
+      }
+      if ((nread > 4) && (RB[0] == 0x40) && (RB[1] == 0xFF) && ((RB[2] & 0xF0) == 0x30)) {
+#else /* EKHBRD */
       if ((nread > 4) && (RB[0] == 0x40) && (((RB[1] & 0xFE) == 0xF0) || (RB[1] == 0xFF)) && ((RB[2] & 0xF0) == 0x30)) {
+#endif /* EKHBRD */
         // non-empty 40Fx3x auxiliary controller reply received from F0, F1, or FF
         // this could be our own (slow, delta=F030DELAY or F03XDELAY) reply so only reset count if delta < F03XDELAY/F030DELAY (- margin)
         // Note for developers using >1 P1P2Monitor-interfaces (=to self): this detection mechanism fails if there are 2 P1P2Monitor programs (and adapters) with same delay settings on the same bus.
@@ -2196,7 +2298,56 @@ byte writeBudget_prev = 0;
           WB[2] = RB[2];
           d = F03XDELAY;
           byte w = 0;
-#ifdef E_SERIES
+#ifdef EKHBRD
+          d = EKHBRD_DELAY;
+          switch (RB[2]) {
+            case 0x30 : // in: 18 byte; out: empty
+                        if (nread == 18 + 4) writeAction = 1;
+                        nwrite = 3;
+                        break;
+            case 0x34 : // in: 5 byte (time); out: empty
+                        if (nread == 5 + 4) writeAction = 1;
+                        nwrite = 3;
+                        break;
+            case 0x39 : // in: 8 byte (room temperature); out: empty
+                        if (nread == 8 + 4) writeAction = 1;
+                        nwrite = 3;
+                        break;
+            case 0x38 : // in: 20 byte (state); out: 14 byte, copy of state, a changed field is a command
+                        if (nread != 20 + 4) break;
+                        ekhLastRequest = upt;
+                        ekhReply38();
+                        nwrite = 17;
+                        writeAction = 1;
+                        if (ekhVerify) {
+                          if (WB[ekhVerifyNr + 3] == ekhVerifyVal) {
+                            Serial_println(F("* EKHBRD: command confirmed"));
+                            ekhVerify = 0;
+                          } else if (!--ekhVerify) {
+                            Serial_println(F("* EKHBRD: command not confirmed, not repeated"));
+                          }
+                        }
+                        // one command per reply, next command only after previous one is confirmed or given up
+                        if (!ekhVerify) {
+                          for (byte i = 0; i < wr_n; i++) {
+                            if (!wr_cnt[i]) continue;
+                            if (WB[wr_nr[i] + 3] == wr_val[i]) {
+                              Serial_println(F("* EKHBRD: value already set"));
+                              ekhRefund(i);
+                              continue;
+                            }
+                            WB[wr_nr[i] + 3] = wr_val[i];
+                            wr_cnt[i] |= 0x80;
+                            ekhVerifyNr = wr_nr[i];
+                            ekhVerifyVal = wr_val[i];
+                            break;
+                          }
+                        }
+                        break;
+            default   : // other message types not seen, no response
+                        break;
+          }
+#elif defined E_SERIES
           switch (RB[2]) {
             case 0x30 :
                         // in: 17 byte; out: 17 byte; answer WB[7] should contain a 01 if we want to communicate a new setting in packet type 35
@@ -2588,9 +2739,21 @@ For FDYQ-like systems, try using the same commands with packet type 38 replaced 
           }
 #endif /* F_SERIES */
         }
+#ifdef EKHBRD
+        if (writeAction && (P1P2MQTT.packetavailable() || (P1P2MQTT.pause_msec() + EKHBRD_DELAY_MARGIN > d))) {
+          // too late, library would write in a later pause
+          writeAction = 0;
+          for (byte i = 0; i < wr_n; i++) wr_cnt[i] &= 0x7F;
+          if (writeRefusedBusy < 0xFF) writeRefusedBusy++;
+        }
+#endif /* EKHBRD */
         if (writeAction) {
           if (P1P2MQTT.writeready()) {
             P1P2MQTT.writepacket(WB, nwrite, d, CRC_GEN, CRC_CS_FEED);
+#ifdef EKHBRD
+            ownWrite = 1;
+            for (byte i = 0; i < wr_n; i++) if (wr_cnt[i] & 0x80) ekhVerify = EKHBRD_VERIFY;
+#endif /* EKHBRD */
             // report action
 #ifdef E_SERIES
             if (writeAction == 1) {

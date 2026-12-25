@@ -46,6 +46,7 @@
 // define only one of *_SERIES:
 //#define E_SERIES   // for Daikin E* heat pumps
 //#define F_SERIES   // for Daikin F* VRV systems
+//#define EKHBRD     // in addition to E_SERIES, for EKHBRD*AD* only: auxiliary controller uses packet types 30/34/38/39 like RTD-W
 //#define H_SERIES   // for Hitachi H-link2 systems
 //#define M_SERIES   // for Mitsubishi systems (not supported yet)
 //#define MHI_SERIES // for MHI (Mitsubishi Heavy Industries) systems
@@ -306,6 +307,17 @@
 // auxiliary controller timings
 #define F030DELAY 100   // Time delay for in ms auxiliary controller simulation, should be larger than any response of other auxiliary controllers (which is typically 25-80 ms)
 #define F03XDELAY  30   // Time delay for in ms auxiliary controller simulation, should preferably be a bit larger than any regular response from auxiliary controllers (which is typically 25 ms)
+#ifdef EKHBRD
+// main controller waits 124ms for a reply, RTD-W replies after 3ms
+#define EKHBRD_DELAY 25         // Time delay in ms for auxiliary controller replies
+#define EKHBRD_DELAY_MARGIN 5   // do not reply if less than this time is left to schedule the reply
+#define EKHBRD_TIMEOUT 10       // (s) reject or drop commands if no 00F038 request is received during this time
+#define EKHBRD_VERIFY 3         // number of 00F038 requests within which a command should be confirmed
+#define EKHBRD_LWT_MIN 25
+#define EKHBRD_LWT_MAX 80
+#define EKHBRD_ROOM_MIN 16
+#define EKHBRD_ROOM_MAX 32
+#endif /* EKHBRD */
 #define F0THRESHOLD 5   // Number of 00Fx30 messages to remain unanswered before we feel safe to act as auxiliary controller
 
 // L99 command inserts messages to restart Daikin system

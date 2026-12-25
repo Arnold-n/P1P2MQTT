@@ -658,6 +658,30 @@ bool P1P2MQTT::writeready(void)
   return (tx_buffer_tail == tx_buffer_head);
 }
 
+uint16_t P1P2MQTT::pause_msec(void)
+{
+  uint8_t intr_state = SREG;
+  cli();
+  uint16_t t = time_msec;
+  SREG = intr_state;
+  return t;
+}
+
+bool P1P2MQTT::cancelwrite(void)
+// returns true if a scheduled write was cancelled, false if there was nothing to cancel or if writing is already in progress
+{
+  bool cancelled = false;
+  uint8_t intr_state = SREG;
+  cli();
+  if (tx_state == 99) {
+    tx_state = 0;
+    tx_buffer_tail = tx_buffer_head;
+    cancelled = true;
+  }
+  SREG = intr_state;
+  return cancelled;
+}
+
 uint8_t tx_rx_paritycheck;
 uint8_t tx_rx_readbackerror;
 
